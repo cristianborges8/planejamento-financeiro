@@ -39,8 +39,9 @@ function mig(d){
     e.amort=Object.assign({offId:'',nome:'Financiamento / Dívida',saldo:120000,pmt:2400,meses:72,jurosMes:0.85,aporteExtra:15000,modo:'prazo'},e.amort||{});
     e.fire=Object.assign({gastoMensal:0,aporteMensal:0,patrimonioAtual:'',incluirFgts:true,rendRealAnual:5.5,swr:4.0,idadeAtual:32},e.fire||{});
   }
-  const st=d.settings;
+  const st=d.settings=d.settings||{base:'2026-12',horizon:12};
   st.pctCristian=50;
+  st.saldoIni=st.saldoIni||{Cristian:0,Pedro:0};
   st.fgts=st.fgts||{Cristian:{ini:0,dep:0},Pedro:{ini:0,dep:0}};
   if(st.fgtsRate==null)st.fgtsRate=0.25;
   if(!Array.isArray(st.varItems))st.varItems=[];
@@ -368,20 +369,20 @@ function updateMobBar(){
   mb.querySelector('[data-jump-mob]')?.addEventListener('click',()=>{tab='mes';render()});
 }
 const TAB_HINTS={
-  geral:['Visão Geral','Evolução de receitas, despesas e saldo projetado. Clique em qualquer mês para abrir o acerto detalhado.'],
-  mes:['Visão Mensal & Acerto','Resumo de quanto cada um paga no mês, envio de WhatsApp/Pix, ritmo diário e fechamento oficial.'],
-  fluxo:['Fluxo de Caixa & FGTS','Caixa mensal acumulado, saldo em conta e evolução do FGTS de Cristian e Pedro.'],
-  cartao:['Cartão de Crédito','Parcelas, fixas e assinaturas programadas + estimativas futuras opcionais.'],
-  lanc:['Lançamentos da Fatura','Filtre, edite ou altere em lote quem pagou cada compra (Cristian 100%, Pedro 100% ou Conjunto 50/50).'],
-  imp:['Importar & Revisar','Envie a fatura Itaú (.xlsx) ou extrato/Pix (.ofx/.csv) e valide itens pendentes antes de somarem.'],
-  fora:['Contas Fora do Cartão','Rendas, aluguel, carro e boletos com alerta de 5 dias antes do vencimento.'],
-  hist:['Histórico & Auditoria','Faturas fechadas 🔒, inflação pessoal ano a ano e trilha de alterações do casal.'],
-  metas:['Metas por Categoria','Limites mensais (cartão + fora do cartão) com alertas em 80% e 100%.'],
-  projetos:['Projetos de Vida','Metas de Imóvel (c/ FGTS conjunto), Carro e Viagens com previsão de conclusão.'],
-  planos:['Planos & Reserva','Reserva de emergência, aportes em investimentos, saques do FGTS e compras planejadas.'],
-  cen:['Simuladores','Teste cenários de fluxo, amortização de dívidas com FGTS e Independência Financeira (FIRE).'],
+  mes:['Resumo do Mês & Acerto','Quanto cada um paga no mês, descontos diretos (ex.: plano de saúde), Pix Copia e Cola, WhatsApp e contas do mês.'],
+  cartao:['Cartões & Parcelas','Cartões ativos e encerrados (só parcelas), compromissos futuros programados e estimativas opcionais.'],
+  fora:['Contas, Rendas & Financiamentos','Salários (5º dia útil / último dia), financiamentos (carro), contas da casa, descontos e itens pagos no cartão.'],
+  imp:['Importar & Revisar','Suba faturas Itaú (.xlsx) com conferência automática de centavos, extratos (.ofx/.csv) e valide itens pendentes.'],
+  geral:['Previsão & Meses','Curto prazo (3 meses), médio prazo (12 meses), longo prazo e tabela completa mês a mês.'],
+  fluxo:['Fluxo & Patrimônio','Caixa mensal acumulado, sobra do casal, saldo em conta e evolução do FGTS de Cristian e Pedro.'],
+  projetos:['Projetos de Vida','Metas de Imóvel (com FGTS conjunto), Carro e Viagens com previsão de conclusão (ETA).'],
+  metas:['Metas & Reserva','Limites mensais por categoria (cartão + fora do cartão) com alertas em 80% e 100%, mais reserva de emergência.'],
+  lanc:['Todos os Lançamentos','Filtre por cartão, pessoa ou categoria e edite em lote quem paga cada compra (Cristian, Pedro ou Conjunto 50/50).'],
+  hist:['Histórico & Inflação','Faturas fechadas 🔒, inflação pessoal ano a ano e linha do tempo de alterações do casal.'],
+  planos:['Investimentos & FGTS','Aportes mensais programados, saques do FGTS e compras futuras parceladas.'],
+  cen:['Simuladores','Teste cenários de fluxo, quitação/amortização de financiamentos e Independência Financeira (FIRE).'],
   irpf:['Dossiê IRPF & Conciliação Fiscal','Comprovação anual das transferências (Decred / e-Financeira), deduções por CPF e saldos em 31/12.'],
-  prem:['Premissas & Backups','Mês base, guia de uso, exportação JSON e pontos de restauração automáticos.']
+  prem:['Configurações & Backups','Mês base, cartões, guia de uso, exportação JSON e 5 pontos de restauração automáticos.']
 };
 const tabHint=t=>TAB_HINTS[t]?`<div class="tab-hint no-print"><div><span class="tab-title">${TAB_HINTS[t][0]}</span><span>${TAB_HINTS[t][1]}</span></div><button class="b g" type="button" data-act="open-guide" style="padding:4px 10px;font-size:12px;white-space:nowrap">❓ Como usar</button></div>`:'';
 function welcomeBanner(){
@@ -389,7 +390,7 @@ function welcomeBanner(){
   return `<div class="welcome-banner no-print" id="welcome-banner">
     <div style="flex:1;min-width:220px">
       <b style="font-size:14.5px;color:var(--petrol-dark)">👋 Bem-vindo ao Portal Financeiro (Cristian & Pedro)</b>
-      <div class="note" style="margin:3px 0 0">Novo por aqui? Em 1 minuto você entende a regra de divisão (Individual vs Conjunto 50/50), onde ver o Pix do mês e o mapa completo das abas.</div>
+      <div class="note" style="margin:3px 0 0">Em 1 minuto você entende o rateio (100% vs 50/50), os descontos no acerto, os cartões ativos/encerrados e o mapa do portal.</div>
     </div>
     <div class="bar" style="margin:0">
       <button class="b" type="button" data-act="open-guide">📖 Abrir Guia Rápido</button>
@@ -400,18 +401,18 @@ function welcomeBanner(){
 function openGuideModal(){
   const qm=document.getElementById('qmodal');if(!qm)return;
   const mapItems=[
-    ['geral','📊 Visão geral','Gráficos anuais, saldo futuro e todos os itens mês a mês.'],
-    ['mes','💸 Visão mensal','Valor exato do acerto, Pix Copia e Cola, WhatsApp e Burn-rate diário.'],
-    ['fora','🧾 Fora do cartão','Salários, aluguel, carro, alertas de 5 dias e check de contas pagas.'],
-    ['imp','📥 Importar / Revisar','Subir fatura do Itaú (.xlsx) ou extrato bancário/Pix (.ofx / .csv).'],
-    ['cartao','💳 Cartão','Parcelas e assinaturas futuras + estimativas opcionais de gastos.'],
-    ['lanc','🔎 Lançamentos','Editar ou filtrar compras individuais da fatura (com ações em lote).'],
+    ['mes','🏠 Resumo do Mês','Valor exato do Pix (com descontos), WhatsApp, alertas de vencimento e barra do financiamento.'],
+    ['cartao','💳 Cartões & Parcelas','Visão por cartão (ativo e encerrado), parcelas futuras e estimativas opcionais.'],
+    ['fora','🧾 Contas & Fixas','Salários (5º dia útil / último dia), financiamento do carro, contas da casa e itens no cartão.'],
+    ['imp','📥 Importar / Revisar','Subir fatura Itaú (.xlsx) com conferência de totais ou extrato bancário/Pix (.ofx / .csv).'],
+    ['geral','📅 Previsão & Meses','Cards de Curto (3m), Médio (12m) e Longo Prazo + evolução mês a mês.'],
+    ['fluxo','💰 Fluxo & Patrimônio','Saldo acumulado em conta, sobra do mês e evolução do FGTS do casal.'],
     ['projetos','🎯 Projetos de Vida','Metas de Imóvel (com FGTS conjunto), Carro e Viagens com ETA.'],
-    ['cen','🧪 Cenários & FIRE','Simular quitação/amortização de dívida, cenários de fluxo e FIRE.'],
-    ['hist','📈 Histórico & Auditoria','Faturas fechadas, termômetro de inflação pessoal e linha do tempo.'],
-    ['irpf','🧾 Dossiê IRPF','Conciliação fiscal anual, texto pronto p/ Receita e deduções por CPF.'],
-    ['planos','🏦 Planos & Reserva','Reserva de emergência, aportes em investimentos e saques de FGTS.'],
-    ['prem','⚙️ Premissas & Backups','Mês base, atalhos, backup JSON e 5 pontos de restauração.']
+    ['metas','🛡️ Metas & Reserva','Tetos mensais por categoria e cobertura da Reserva de Emergência.'],
+    ['lanc','🔎 Todos Lançamentos','Filtrar por cartão ou pessoa e editar compras da fatura em lote.'],
+    ['hist','📈 Histórico & Inflação','Faturas fechadas 🔒, inflação pessoal e auditoria de alterações.'],
+    ['cen','🧪 Simuladores','Simular quitação/amortização do carro, cenários de fluxo e FIRE.'],
+    ['irpf','📑 Dossiê IRPF','Conciliação fiscal anual, texto pronto p/ Receita e deduções por CPF.']
   ];
   qm.hidden=false;
   qm.innerHTML=`<div class="qbox qbox-wide">
@@ -420,20 +421,26 @@ function openGuideModal(){
       <button class="b g" type="button" id="guide-close" style="padding:4px 10px">✕ Fechar</button>
     </div>
     <div class="guide-sec">
-      <h3>1. A Regra de Ouro (Como as contas são divididas)</h3>
+      <h3>1. A Regra de Ouro (Rateio & Quem Pagou)</h3>
       <div class="guide-grid">
         <div class="guide-card" style="border-top:3px solid #305BF3"><b>🔵 Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
-        <div class="guide-card" style="border-top:3px solid #d9480f"><b>🟠 Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> (incl. QuintoAndar na fatura) entra 100% na conta do Pedro.</div>
-        <div class="guide-card" style="border-top:3px solid #2b8a3e"><b>🟢 Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas <i>Conjunto</i> são divididos exatamente meio a meio.</div>
+        <div class="guide-card" style="border-top:3px solid #D06978"><b>🩷 Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> entra 100% na conta do Pedro.</div>
+        <div class="guide-card" style="border-top:3px solid #4AD295"><b>🟢 Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas da casa divididos exatamente meio a meio.</div>
+      </div>
+      <div class="guide-card" style="margin-top:8px">
+        <b>💸 Como funcionam os descontos e itens no cartão (campo "Pago por"):</b>
+        • <b>Cristian / Pedro (conta/salário):</b> se Pedro paga algo do Cristian (ex.: SulAmérica descontado no salário dele), o valor é <b>descontado automaticamente</b> do Pix.<br>
+        • <b>Cada um (s/ acerto):</b> contas que cada um paga sozinho (ex.: Unimed do Pedro) entram no orçamento da pessoa, mas <b>não entram no Pix</b>.<br>
+        • <b>💳 No cartão (já na fatura):</b> para manter contas importantes visíveis em <i>Contas & Fixas</i> (ex.: Seguro do carro, Internet, PUC) <b>sem somar em dobro</b>.
       </div>
     </div>
     <div class="guide-sec">
       <h3>2. Rotina do Mês em 4 Passos Simples</h3>
       <div class="guide-steps">
-        <div class="guide-step"><span class="guide-num">1</span><div><b>No dia a dia:</b> toque em <b>+ Lançamento</b> (canto inferior) para registrar um gasto avulso ou importe o extrato em <i>Importar / Revisar</i>.</div></div>
-        <div class="guide-step"><span class="guide-num">2</span><div><b>Contas a vencer:</b> confira o painel amarelo de vencimentos (próximos 5 dias) na <i>Visão geral</i> ou <i>Fora do cartão</i> e marque <b>✓ Pago</b>.</div></div>
-        <div class="guide-step"><span class="guide-num">3</span><div><b>Dia do acerto:</b> abra <i>Visão mensal</i>, copie a mensagem de <b>WhatsApp</b> ou o <b>Pix Copia e Cola</b> e marque <b>Acerto ok ✓</b> (salva no IRPF).</div></div>
-        <div class="guide-step"><span class="guide-num">4</span><div><b>Fim do mês:</b> clique em <b>🔒 Encerrar Mês</b> na <i>Visão mensal</i> para congelar uma cópia definitiva daquele mês.</div></div>
+        <div class="guide-step"><span class="guide-num">1</span><div><b>Importar faturas:</b> em <i>Importar / Revisar</i>, suba o <code>.xlsx</code> do cartão principal (ou encerrado), confira se a diferença deu <b>R$ 0,00</b> e valide os itens novos.</div></div>
+        <div class="guide-step"><span class="guide-num">2</span><div><b>Conferir contas & carro:</b> em <i>Contas & Fixas</i> (ou no painel do <i>Resumo do Mês</i>), acompanhe vencimentos, salários (5º dia útil / último dia) e parcelas do financiamento.</div></div>
+        <div class="guide-step"><span class="guide-num">3</span><div><b>Fazer o acerto:</b> no <i>Resumo do Mês</i>, veja o cálculo detalhado (Cartão + Contas − Descontos), copie o <b>WhatsApp</b> ou o <b>Pix Copia e Cola</b> e marque <b>Acerto ok ✓</b>.</div></div>
+        <div class="guide-step"><span class="guide-num">4</span><div><b>Encerrar o mês:</b> clique em <b>🔒 Encerrar Mês</b> no <i>Resumo do Mês</i> para congelar os números oficiais no histórico e no IRPF.</div></div>
       </div>
     </div>
     <div class="guide-sec">
@@ -447,7 +454,7 @@ function openGuideModal(){
       <div class="guide-card">
         • <b>iPhone (Safari):</b> toque em <i>Compartilhar</i> (quadrado com seta) → <b>Adicionar à Tela de Início</b>.<br>
         • <b>Android (Chrome):</b> menu <i>⋮</i> → <b>Instalar aplicativo</b> / <b>Adicionar à tela inicial</b>.<br>
-        • <b>Sincronização & Segurança:</b> ambos usam a mesma nuvem (Supabase). Se editar errado, vá em <i>Premissas → Pontos de Restauração</i> ou confira tudo em <i>Histórico → Auditoria</i>.<br>
+        • <b>Sincronização & Segurança:</b> ambos usam a mesma nuvem (Supabase). Se editar errado, vá em <i>Configurações → Pontos de Restauração</i> ou confira tudo em <i>Histórico → Auditoria</i>.<br>
         • <b>Atalhos (PC):</b> <code>Alt+N</code> (novo lançamento) · <code>Alt+T</code> (tema escuro/claro) · <code>Esc</code> (fechar modal).
       </div>
     </div>
@@ -2896,7 +2903,7 @@ function act(el){
   if(a==='open-card'){F.card=el.dataset.cid||'';F.fat=S.settings.base;tab='lanc';SEL.clear();render();return}
   if(a==='open-guide'){openGuideModal();return}
   if(a==='dismiss-welcome'){localStorage.setItem('pf-onboard-seen','1');render();return}
-  if(a==='reset-welcome'){localStorage.removeItem('pf-onboard-seen');tab='geral';SEL.clear();render();return}
+  if(a==='reset-welcome'){localStorage.removeItem('pf-onboard-seen');tab='mes';SEL.clear();render();return}
   if(a==='gmode'){geralMode=el.dataset.mode||'linhas';render();return}
   if(a==='cenmode'){cenMode=el.dataset.mode||'cen';render();return}
   if(a==='histmode'){histMode=el.dataset.mode||'faturas';render();return}

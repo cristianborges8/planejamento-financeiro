@@ -874,9 +874,11 @@ tr.sub-j50 td{background:rgba(74,210,149,.16)!important;color:var(--pos);font-si
   th:first-child,td:first-child{max-width:155px;white-space:normal;word-break:break-word;line-height:1.25}
 }
 @media(max-width:460px){
-  .proj-grid,.iron-grid{grid-template-columns:1fr}
+  .proj-grid,.iron-grid,.loan-grid{grid-template-columns:1fr}
+  .iron-ftr,.loan-hdr{flex-wrap:wrap}
   header .view select{max-width:112px}
   .card b{font-size:15.5px}
+  .horizon-val{font-size:21px}
 }
 @media print{
   header,nav#tabs,.nav-backdrop,.mob-bar,.mob-nav,.fab,.qmodal,.no-print{display:none!important}

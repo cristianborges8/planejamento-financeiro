@@ -1,0 +1,620 @@
+#!/usr/bin/env node
+/**
+ * Suite de testes automatizados de regressão — Planejamento Financeiro (Cristian & Pedro)
+ * Zero dependências externas (usa apenas Node.js nativo + lib/xlsx.full.min.js + app.js).
+ *
+ * Executar com:
+ *   node tests/run-tests.mjs
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const require = createRequire(import.meta.url);
+const XLSX = require(path.join(ROOT, 'lib/xlsx.full.min.js'));
+const APP_SRC = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+
+function createAppContext() {
+  const store = new Map();
+  const elements = new Map();
+  const makeEl = (id = '') => ({
+    id,
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    selectedOptions: [{ text: 'Casal (tudo)' }],
+    checked: false,
+    hidden: false,
+    open: false,
+    dataset: {},
+    style: {},
+    classList: {
+      _s: new Set(),
+      add(...c) { c.forEach(x => this._s.add(x)); },
+      remove(...c) { c.forEach(x => this._s.delete(x)); },
+      toggle(c, f) { if (f === undefined) { this._s.has(c) ? this._s.delete(c) : this._s.add(c); } else if (f) this._s.add(c); else this._s.delete(c); },
+      contains(c) { return this._s.has(c); }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector(sel) { return (sel === '#guide-close' || sel === '#guide-done') ? makeEl(sel) : null; },
+    querySelectorAll() { return []; },
+    getContext() { return {}; },
+    closest() { return null; },
+    setAttribute() {},
+    getAttribute() { return ''; },
+    focus() {},
+    select() {},
+    click() {}
+  });
+  for (const id of ['main', 'tabs', 'mob-bar', 'mob-nav', 'view', 'sync', 'meta', 'qmodal', 'theme-btn', 'help-btn', 'menu-btn', 'nav-close', 'nav-backdrop', 'mob-menu-btn', 'fab-add', 'drawer-guide-btn', 'drawer-user', 'nav-more']) {
+    elements.set(id, makeEl(id));
+  }
+
+  class MockChart {
+    constructor() {}
+    destroy() {}
+  }
+  MockChart.defaults = {
+    font: {},
+    borderColor: '',
+    color: '',
+    plugins: { legend: { labels: {} } },
+    elements: { bar: {} }
+  };
+
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    RegExp,
+    Error,
+    Promise,
+    Uint8Array,
+    ArrayBuffer,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    encodeURIComponent,
+    decodeURIComponent,
+    structuredClone,
+    Intl,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    XLSX,
+    Chart: MockChart,
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: k => { store.delete(k); }
+    },
+    navigator: { clipboard: { writeText: async () => {} } },
+    location: { origin: 'https://example.test', reload() {} },
+    alert: () => {},
+    confirm: () => true,
+    prompt: () => '',
+    Blob: class { constructor(parts) { this.parts = parts; } },
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
+    document: {
+      documentElement: { dataset: {}, style: { setProperty() {} } },
+      body: makeEl('body'),
+      getElementById: id => elements.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: tag => makeEl(tag),
+      addEventListener() {}
+    },
+    window: {
+      addEventListener() {},
+      matchMedia: () => ({ matches: true }),
+      print() {}
+    }
+  };
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(APP_SRC, ctx, { filename: 'app.js' });
+  return { ctx, elements };
+}
+
+function makeWorkbookBuffer(rows, sheetName = 'Fatura') {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+}
+
+function approx(actual, expected, msg, tol = 0.015) {
+  assert.ok(
+    Math.abs(actual - expected) <= tol,
+    `${msg}: esperado ${expected.toFixed(2)}, obtido ${actual.toFixed(2)}`
+  );
+}
+
+let passed = 0;
+let failed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`  ✓ ${name}`);
+    passed++;
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    console.error(`    ${err.stack || err.message}`);
+    failed++;
+  }
+}
+
+console.log('\n=== Suite de Testes — Planejamento Financeiro (v20) ===\n');
+
+// ---------------------------------------------------------------------------
+// 1. Parser de faturas (.xlsx), créditos negativos e cartão encerrado
+// ---------------------------------------------------------------------------
+test('1. Parser de fatura fechada reconcilia R$ 0,00 (mantém "Natura Pagamentos" e créditos negativos, ignora pagamento de fatura)', () => {
+  const { ctx } = createAppContext();
+  const buf = makeWorkbookBuffer([
+    ['Fechada - Dezembro/2026'],
+    ['Cartão', 'Vencimento', 'Valor'],
+    ['Personnalite The Essential Mastercard - final 7283', '05/12/2026', 'R$ 1.252,07'],
+    [],
+    ['Data', 'Lançamento', 'Parcelamento', 'Valor'],
+    ['10/11/2026', 'Pagamento Com Saldo', '', -15000.0],
+    ['11/11/2026', 'Supermercado Verdemar', '', 850.0],
+    ['12/11/2026', 'Nat*natura Pagamentossao Paulobra', '', 32.02],
+    ['13/11/2026', 'Loja Tech Parcelado', '3 de 10', 450.0],
+    ['14/11/2026', 'Estorno Compra Cancelada', '', -79.95]
+  ]);
+  ctx.__buf = buf;
+  const res = vm.runInContext(`
+    const imp = parseFaturaBuffer(__buf, 'fatura-fechada-final_7283-dezembro2026.xlsx');
+    const sum = +imp.tx.reduce((a, x) => a + x.valor, 0).toFixed(2);
+    ({
+      fatura: imp.fatura,
+      oficial: imp.oficial,
+      sum,
+      diff: +(sum - imp.oficial).toFixed(2),
+      items: imp.tx.map(x => ({ desc: x.desc, valor: x.valor, tipo: x.tipo, cur: x.cur, tot: x.tot })),
+      skipped: imp.skipped.length,
+      cardFinal: imp.cardFinal,
+      cardStatus: imp.cardStatus
+    })
+  `, ctx);
+
+  assert.equal(res.fatura, '2026-12');
+  approx(res.oficial, 1252.07, 'valor oficial');
+  approx(res.sum, 1252.07, 'soma lida');
+  approx(res.diff, 0, 'diferença de reconciliação');
+  assert.equal(res.items.length, 4, 'deve manter 4 itens válidos');
+  assert.equal(res.skipped, 1, 'deve ignorar apenas Pagamento Com Saldo');
+  assert.ok(res.items.some(x => /natura/i.test(x.desc) && Math.abs(x.valor - 32.02) < 0.01), 'deve manter Natura Pagamentos');
+  assert.ok(res.items.some(x => x.valor < 0 && Math.abs(x.valor + 79.95) < 0.01), 'deve preservar estorno negativo');
+  const parc = res.items.find(x => x.desc.includes('Loja Tech'));
+  assert.equal(parc.tipo, 'parcelada');
+  assert.equal(parc.cur, 3);
+  assert.equal(parc.tot, 10);
+  assert.equal(res.cardFinal, '7283');
+  assert.equal(res.cardStatus, 'ativo');
+});
+
+test('2. Parser de fatura aberta de cartão encerrado lê "Valor (parcial)", parcelas X/Y e detecta encerrado', () => {
+  const { ctx } = createAppContext();
+  const buf = makeWorkbookBuffer([
+    ['Aberta - Dezembro/2026'],
+    ['Cartão', 'Vencimento', 'Valor (parcial)'],
+    ['Azul Itau Platinum Visa - final 4798', '05/12/2026', 'R$ 462,10'],
+    [],
+    ['Data', 'Lançamento', 'Valor'],
+    ['06/11/2026', 'Pagamento Efetuado', -462.1],
+    ['08/11/2026', 'Azulkswpjb 08/12', 307.94],
+    ['10/11/2026', 'Azulkswpjb 11/12', 154.16]
+  ]);
+  ctx.__buf = buf;
+  const res = vm.runInContext(`
+    const imp = parseFaturaBuffer(__buf, 'fatura-aberta-final_4798-dezembro2026.xlsx');
+    const sum = +imp.tx.reduce((a, x) => a + x.valor, 0).toFixed(2);
+    ({
+      fatura: imp.fatura,
+      oficial: imp.oficial,
+      sum,
+      diff: +(sum - imp.oficial).toFixed(2),
+      items: imp.tx,
+      skipped: imp.skipped.length,
+      cardFinal: imp.cardFinal,
+      cardStatus: imp.cardStatus,
+      isAberta: imp.isAberta
+    })
+  `, ctx);
+
+  assert.equal(res.fatura, '2026-12');
+  approx(res.oficial, 462.1, 'valor oficial parcial');
+  approx(res.sum, 462.1, 'soma lida');
+  approx(res.diff, 0, 'diferença parcial');
+  assert.equal(res.items.length, 2);
+  assert.equal(res.skipped, 1);
+  assert.equal(res.cardFinal, '4798');
+  assert.equal(res.cardStatus, 'encerrado');
+  assert.equal(res.isAberta, true);
+  assert.equal(res.items[0].tipo, 'parcelada');
+  assert.equal(res.items[0].cur, 8);
+  assert.equal(res.items[0].tot, 12);
+});
+
+// ---------------------------------------------------------------------------
+// 2. Múltiplos cartões, legado cardId e projeção de cartão encerrado
+// ---------------------------------------------------------------------------
+test('3. Migração de legado atribui cardId ao cartão principal e preserva cartão encerrado', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    const migrated = mig({
+      cards: [
+        { id: '7283', nome: 'Personnalite 7283', final: '7283', status: 'ativo', pagoPor: 'Cristian' },
+        { id: '4798', nome: 'Azul 4798', final: '4798', status: 'encerrado', pagoPor: 'Cristian' }
+      ],
+      tx: [
+        { id: 1, data: '2026-11-10', desc: 'Compra Legado', valor: 1000, tipo: 'variavel', cat: 'Outros', quem: 'Conjunto', fatura: '2026-12', ativo: true, rev: false },
+        { id: 2, data: '2026-11-12', desc: 'Natura', valor: 32.02, tipo: 'variavel', cat: 'Outros', quem: 'Cristian', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 3, data: '2026-11-08', desc: 'Azul Viagem', valor: 307.94, tipo: 'parcelada', cat: 'Viagens', quem: 'Conjunto', fatura: '2026-12', cur: 8, tot: 12, ativo: true, rev: false, cardId: '4798' }
+      ],
+      off: [],
+      settings: { base: '2026-12' }
+    });
+    migrated.tx.map(x => ({ id: x.id, cardId: x.cardId }))
+  `, ctx);
+
+  assert.equal(res[0].cardId, '7283', 'item legado deve receber cardId do cartão ativo principal');
+  assert.equal(res[1].cardId, '7283');
+  assert.equal(res[2].cardId, '4798', 'item do cartão encerrado deve manter 4798');
+});
+
+test('4. Parcelas do cartão encerrado continuam projetando automaticamente ao avançar o mês base e zeram após quitar', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [
+        { id: '7283', nome: 'Personnalite 7283', final: '7283', status: 'ativo', pagoPor: 'Cristian' },
+        { id: '4798', nome: 'Azul 4798', final: '4798', status: 'encerrado', pagoPor: 'Cristian' }
+      ],
+      tx: [
+        { id: 10, data: '2026-11-08', desc: 'Azulkswpjb 1', valor: 307.94, tipo: 'parcelada', cat: 'Viagens', quem: 'Conjunto', fatura: '2026-12', cur: 8, tot: 12, ativo: true, rev: false, cardId: '4798' },
+        { id: 11, data: '2026-11-10', desc: 'Azulkswpjb 2', valor: 154.16, tipo: 'parcelada', cat: 'Viagens', quem: 'Conjunto', fatura: '2026-12', cur: 11, tot: 12, ativo: true, rev: false, cardId: '4798' },
+        { id: 12, data: '2026-12-10', desc: 'Compra Jan Cartao Ativo', valor: 500, tipo: 'variavel', cat: 'Mercado', quem: 'Conjunto', fatura: '2027-01', ativo: true, rev: false, cardId: '7283' }
+      ],
+      off: [],
+      settings: { base: '2027-01', horizon: 12 }
+    });
+    const mJan = compute(12);
+    const closedTx1 = S.tx.find(x => x.id === 10);
+    const closedTx2 = S.tx.find(x => x.id === 11);
+    ({
+      jan_t1: txAmount(closedTx1, 0),
+      jan_t2: txAmount(closedTx2, 0),
+      fev_t1: txAmount(closedTx1, 1),
+      fev_t2: txAmount(closedTx2, 1),
+      abr_t1: txAmount(closedTx1, 3),
+      mai_t1: txAmount(closedTx1, 4),
+      jan_cartao_total: mJan.find(r => r.ym === '2027-01').cartao
+    })
+  `, ctx);
+
+  approx(res.jan_t1, 307.94, 'parcela 9/12 em jan/27');
+  approx(res.jan_t2, 154.16, 'parcela 12/12 em jan/27');
+  approx(res.fev_t1, 307.94, 'parcela 10/12 em fev/27');
+  approx(res.fev_t2, 0, 'parcela 12/12 já quitada em fev/27');
+  approx(res.abr_t1, 307.94, 'parcela 12/12 em abr/27');
+  approx(res.mai_t1, 0, 'quitada em mai/27');
+  approx(res.jan_cartao_total, 500 + 307.94 + 154.16, 'total cartão jan/27 soma ativo + encerrado');
+});
+
+test('5. Substituir fatura isola apenas o cartão alvo sem apagar lançamentos do outro cartão', () => {
+  const { ctx } = createAppContext();
+  const buf = makeWorkbookBuffer([
+    ['Fechada - Dezembro/2026'],
+    ['Cartão', 'Vencimento', 'Valor'],
+    ['Personnalite The Essential Mastercard - final 7283', '05/12/2026', 'R$ 200,00'],
+    [],
+    ['Data', 'Lançamento', 'Valor'],
+    ['15/11/2026', 'Nova Compra Dezembro', 200.0]
+  ]);
+  ctx.__buf = buf;
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [
+        { id: '7283', nome: 'Personnalite 7283', final: '7283', status: 'ativo', pagoPor: 'Cristian' },
+        { id: '4798', nome: 'Azul 4798', final: '4798', status: 'encerrado', pagoPor: 'Cristian' }
+      ],
+      tx: [
+        { id: 1, data: '2026-11-01', desc: 'Compra Antiga 7283', valor: 999, tipo: 'variavel', cat: 'Outros', quem: 'Cristian', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 2, data: '2026-11-08', desc: 'Parcela Azul 4798', valor: 307.94, tipo: 'parcelada', cat: 'Viagens', quem: 'Conjunto', fatura: '2026-12', cur: 8, tot: 12, ativo: true, rev: false, cardId: '4798' }
+      ],
+      off: [],
+      settings: { base: '2026-12' }
+    });
+    IMP = parseFaturaBuffer(__buf, 'fatura-fechada-final_7283-dezembro2026.xlsx');
+    markDups(IMP);
+    confirmImport('replace');
+    ({
+      totalTx: S.tx.length,
+      has4798: S.tx.some(x => x.cardId === '4798' && x.desc === 'Parcela Azul 4798'),
+      hasOld7283: S.tx.some(x => x.desc === 'Compra Antiga 7283'),
+      hasNew7283: S.tx.some(x => x.cardId === '7283' && x.desc === 'Nova Compra Dezembro')
+    })
+  `, ctx);
+
+  assert.equal(res.totalTx, 2);
+  assert.equal(res.has4798, true, 'cartão encerrado 4798 não pode ser apagado');
+  assert.equal(res.hasOld7283, false, 'item antigo do 7283 deve ser substituído');
+  assert.equal(res.hasNew7283, true, 'novo item do 7283 deve existir');
+});
+
+// ---------------------------------------------------------------------------
+// 3. Acerto do Casal com Descontos (SulAmérica, Unimed, Carro, Contas Casa)
+// ---------------------------------------------------------------------------
+test('6. Acerto do casal calcula Cartão + Carro + Casa − Desconto SulAmérica, e ignora Unimed no Pix mantendo no custo do Pedro', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [{ id: '7283', nome: 'Personnalite 7283', final: '7283', status: 'ativo', pagoPor: 'Cristian' }],
+      tx: [
+        { id: 1, data: '2026-11-10', desc: 'Compra Pedro', valor: 1000, tipo: 'fixa', cat: 'Outros', quem: 'Pedro', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 2, data: '2026-11-12', desc: 'Mercado Conjunto', valor: 2000, tipo: 'fixa', cat: 'Mercado', quem: 'Conjunto', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' }
+      ],
+      off: [
+        { id: 101, nome: 'Parcela Carro', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2378.59, venc: 10, inicio: '2025-06', fim: '2029-05', np: 48, cat: 'Transporte', freq: 'mensal' },
+        { id: 102, nome: 'SulAmérica (desconto folha Pedro)', quem: 'Cristian', pagoPor: 'Pedro', kind: 'despesa', valor: 650.00, venc: 30, inicio: '2026-01', fim: null, cat: 'Saúde', freq: 'mensal' },
+        { id: 103, nome: 'Unimed Pedro', quem: 'Pedro', pagoPor: 'Pedro', kind: 'despesa', valor: 420.00, venc: 15, inicio: '2026-01', fim: null, cat: 'Saúde', freq: 'mensal' },
+        { id: 104, nome: 'Aluguel Casa Nova', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 3000.00, venc: 5, inicio: '2027-01', fim: null, cat: 'Moradia', freq: 'mensal' }
+      ],
+      settings: { base: '2026-12', horizon: 12 }
+    });
+    const dez = monthLiveTotals('2026-12');
+    const jan = monthLiveTotals('2027-01');
+    const waDez = buildWhatsAppAcerto('2026-12', {
+      acerto: dez.acerto,
+      payP: dez.payP,
+      cardItems: dez.rawItems,
+      offDesp: dez.offDespCalc.map(o => ({ ...o, valor: offV(o, '2026-12') }))
+    });
+    ({ dez, jan, waDez })
+  `, ctx);
+
+  // Dez/26: Cartão Pedro = 1000 + 2000*0.5 = 2000
+  // Carro (pagoPor Cristian, Conjunto) -> Pedro deve 2378.59 / 2 = 1189.295 -> 1189.30
+  // SulAmérica (pagoPor Pedro, quem Cristian) -> desconto de 650.00
+  // Unimed (pagoPor Pedro, quem Pedro) -> 0 no Pix, offDiretoPedro = 420, e entra no offsP (420)
+  // Líquido Dez = 2000 + 1189.295 - 650 = 2539.30
+  approx(res.dez.acerto.cardPedro, 2000, 'dez cardPedro');
+  approx(res.dez.acerto.offPedroDeve, 1189.30, 'dez carro 50%');
+  approx(res.dez.acerto.descontos, 650, 'dez desconto SulAmérica');
+  approx(res.dez.acerto.liquido, 2539.30, 'dez Pix líquido');
+  approx(res.dez.acerto.offDiretoPedro, 420, 'Unimed pago direto por Pedro');
+  approx(res.dez.offsP, 1189.295 + 420, 'custo real Pedro fora do cartão inclui Unimed');
+  assert.ok(res.waDez.includes('Descontos') && res.waDez.includes('SulAmérica'), 'WhatsApp deve discriminar desconto SulAmérica');
+
+  // Jan/27: adiciona 50% do Aluguel Casa Nova (+1500)
+  approx(res.jan.acerto.liquido, 2539.30 + 1500, 'jan Pix líquido com aluguel 50%');
+});
+
+test('7. Direção reversa do acerto quando Cristian deve ao Pedro', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [{ id: '7283', nome: 'Card', final: '7283', status: 'ativo', pagoPor: 'Cristian' }],
+      tx: [{ id: 1, data: '2026-11-10', desc: 'Lanche', valor: 100, tipo: 'variavel', cat: 'Alimentação', quem: 'Pedro', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' }],
+      off: [{ id: 2, nome: 'Plano Saúde Cristian', quem: 'Cristian', pagoPor: 'Pedro', kind: 'despesa', valor: 700, venc: 10, inicio: '2026-01', fim: null, cat: 'Saúde', freq: 'mensal' }],
+      settings: { base: '2026-12' }
+    });
+    const mt = monthLiveTotals('2026-12');
+    const wa = buildWhatsAppAcerto('2026-12', { acerto: mt.acerto, payP: mt.payP, cardItems: mt.rawItems, offDesp: [] });
+    ({ ac: mt.acerto, wa })
+  `, ctx);
+
+  approx(res.ac.liquido, -600, 'líquido negativo (Cristian transfere 600)');
+  assert.ok(res.wa.includes('Cristian → Pedro'), 'WhatsApp deve inverter direção para Cristian → Pedro');
+});
+
+// ---------------------------------------------------------------------------
+// 4. Contas marcadas como "💳 No cartão" — zero dupla contagem em todos os cálculos
+// ---------------------------------------------------------------------------
+test('8. Despesas com pagoPor="Cartao" (Seguro, Internet, PUC) produzem ZERO dupla contagem em todo o motor financeiro', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    const baseData = {
+      cards: [{ id: '7283', nome: 'Personnalite 7283', final: '7283', status: 'ativo', pagoPor: 'Cristian' }],
+      tx: [
+        { id: 1, data: '2026-11-05', desc: 'Seguro Carro', valor: 350, tipo: 'fixa', cat: 'Transporte', quem: 'Conjunto', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 2, data: '2026-11-06', desc: 'Internet Vivo', valor: 150, tipo: 'fixa', cat: 'Moradia', quem: 'Conjunto', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 3, data: '2026-11-07', desc: 'PUC Mensalidade', valor: 1200, tipo: 'fixa', cat: 'Educação', quem: 'Cristian', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' }
+      ],
+      off: [
+        { id: 10, nome: 'Salário Cristian', quem: 'Cristian', kind: 'receita', valor: 10000, vencTipo: '5_util', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' },
+        { id: 11, nome: 'Aluguel', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2000, venc: 5, inicio: '2026-01', fim: null, cat: 'Moradia', freq: 'mensal' }
+      ],
+      settings: { base: '2026-12', horizon: 6, flowEnd: '2027-06' }
+    };
+
+    const snapshot = () => {
+      const m = compute(6);
+      const mt = monthLiveTotals('2026-12');
+      const fl = flow(false);
+      const ser = series();
+      const ir = irpfYearData(2026);
+      const he = irpfHealthEdu(2026, false);
+      const yc = yearCategoryStats(2026);
+      return {
+        offDesp: m[0].fora,
+        cart: m[0].cartao,
+        pix: mt.acerto.liquido,
+        flowDesp: fl[0].desp,
+        serDesp: ser[0].desp,
+        irTot: ir.tot.pedroDev,
+        eduTot: he.eduC,
+        catEdu: yc.cats['Educação'] || 0,
+        catTransp: yc.cats['Transporte'] || 0
+      };
+    };
+
+    S = mig(JSON.parse(JSON.stringify(baseData)));
+    const withoutCardOff = snapshot();
+
+    const withCardOffData = JSON.parse(JSON.stringify(baseData));
+    withCardOffData.off.push(
+      { id: 20, nome: 'Seguro do Carro', quem: 'Conjunto', pagoPor: 'Cartao', kind: 'despesa', valor: 350, venc: 10, inicio: '2026-01', fim: null, cat: 'Transporte', freq: 'mensal' },
+      { id: 21, nome: 'Internet Fibra', quem: 'Conjunto', pagoPor: 'Cartao', kind: 'despesa', valor: 150, venc: 12, inicio: '2026-01', fim: null, cat: 'Moradia', freq: 'mensal' },
+      { id: 22, nome: 'Mensalidade PUC', quem: 'Cristian', pagoPor: 'Cartao', kind: 'despesa', valor: 1200, venc: 8, inicio: '2026-01', fim: null, cat: 'Educação', freq: 'mensal' }
+    );
+    S = mig(withCardOffData);
+    const withCardOff = snapshot();
+    const dueCard = dueStatus(S.off.find(x => x.id === 20), '2026-12');
+    const flags = {
+      isOnCard: isOffOnCard(S.off.find(x => x.id === 20)),
+      counts: offCounts(S.off.find(x => x.id === 20))
+    };
+    ({ withoutCardOff, withCardOff, dueCard, flags })
+  `, ctx);
+
+  assert.equal(res.flags.isOnCard, true);
+  assert.equal(res.flags.counts, false);
+  assert.equal(res.dueCard, null, 'item pago no cartão não gera alerta de vencimento duplicado');
+  assert.deepEqual(res.withCardOff, res.withoutCardOff, 'nenhum total pode mudar quando itens pagoPor="Cartao" são cadastrados');
+});
+
+// ---------------------------------------------------------------------------
+// 5. Regras de Dias Úteis & Datas de Salário / Vencimento
+// ---------------------------------------------------------------------------
+test('9. Calendário bancário brasileiro calcula 5º dia útil, último dia e último dia útil corretamente', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    ({
+      u5_dez26: effectiveDay({ vencTipo: '5_util' }, '2026-12'),
+      u5_jan27: effectiveDay({ vencTipo: '5_util' }, '2027-01'),
+      u5_fev27: effectiveDay({ vencTipo: '5_util' }, '2027-02'),
+      u5_mai27: effectiveDay({ vencTipo: '5_util' }, '2027-05'),
+      ult_dez26: effectiveDay({ vencTipo: 'ultimo_dia' }, '2026-12'),
+      ult_fev27: effectiveDay({ vencTipo: 'ultimo_dia' }, '2027-02'),
+      ult_fev28: effectiveDay({ vencTipo: 'ultimo_dia' }, '2028-02'),
+      ult_abr27: effectiveDay({ vencTipo: 'ultimo_dia' }, '2027-04'),
+      ultUtil_jan27: effectiveDay({ vencTipo: 'ultimo_util' }, '2027-01'),
+      fixo_31_fev27: effectiveDay({ vencTipo: 'fixo', venc: 31 }, '2027-02'),
+      lbl_5u: vencLabel({ vencTipo: '5_util' }, '2027-01'),
+      lbl_ult: vencLabel({ vencTipo: 'ultimo_dia' }, '2027-02')
+    })
+  `, ctx);
+
+  assert.equal(res.u5_dez26, 7, 'dez/26: 1(ter),2,3,4,7(seg) -> dia 7');
+  assert.equal(res.u5_jan27, 8, 'jan/27 (01/01 feriado): 4,5,6,7,8 -> dia 8');
+  assert.equal(res.u5_fev27, 5, 'fev/27: 1(seg),2,3,4,5(sex) -> dia 5');
+  assert.equal(res.u5_mai27, 7, 'mai/27 (01/05 sábado): 3,4,5,6,7 -> dia 7');
+  assert.equal(res.ult_dez26, 31);
+  assert.equal(res.ult_fev27, 28);
+  assert.equal(res.ult_fev28, 29, 'ano bissexto 2028');
+  assert.equal(res.ult_abr27, 30);
+  assert.equal(res.ultUtil_jan27, 29, 'jan/27: 31 dom, 30 sab -> 29 sex');
+  assert.equal(res.fixo_31_fev27, 28, 'dia fixo 31 em fev ajusta para 28');
+  assert.equal(res.lbl_5u, '5º útil (dia 8)');
+  assert.equal(res.lbl_ult, 'Últ. dia (28)');
+});
+
+// ---------------------------------------------------------------------------
+// 6. Financiamentos / Parcelas do Carro (loanStats + antecipação)
+// ---------------------------------------------------------------------------
+test('10. Painel de Financiamento do Carro calcula pagas, faltam, saldo restante e antecipação de parcela', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [],
+      tx: [],
+      off: [
+        { id: 500, nome: 'Financiamento Carro', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2378.59, venc: 10, inicio: '2025-07', fim: '2029-06', np: 48, cat: 'Transporte', freq: 'mensal' }
+      ],
+      paid: {},
+      settings: { base: '2026-12' }
+    });
+    const stBefore = loanStats(S.off[0], '2026-12');
+    S.paid['2026-12'] = { 500: true };
+    const stPaid = loanStats(S.off[0], '2026-12');
+    act({ dataset: { act: 'loan-antecipar', id: '500' }, closest: () => null });
+    const stAnt = loanStats(S.off[0], '2026-12');
+    ({ stBefore, stPaid, stAnt, fimAfter: S.off[0].fim })
+  `, ctx);
+
+  assert.equal(res.stBefore.total, 48);
+  assert.equal(res.stBefore.pagas, 17);
+  assert.equal(res.stBefore.faltam, 31);
+  assert.equal(res.stBefore.curPaid, false);
+  assert.equal(res.stPaid.pagas, 18);
+  assert.equal(res.stPaid.faltam, 30);
+  assert.equal(res.stPaid.curPaid, true);
+  approx(res.stPaid.restVal, 30 * 2378.59, 'saldo restante após pagar 18ª');
+  assert.equal(res.fimAfter, '2029-05', 'antecipar 1 parcela puxa fim de 2029-06 para 2029-05');
+  assert.equal(res.stAnt.faltam, 29, 'faltam cai de 30 para 29');
+});
+
+// ---------------------------------------------------------------------------
+// 7. Smoke test completo das 14 abas + Guia Rápido + reset-welcome
+// ---------------------------------------------------------------------------
+test('11. Todas as 14 abas, o Guia Rápido e reset-welcome renderizam sem erros com elementos-chave presentes', () => {
+  const { ctx, elements } = createAppContext();
+  const outputs = vm.runInContext(`
+    S = mig({
+      cards: [
+        { id: '7283', nome: 'Personnalite The Essential', final: '7283', status: 'ativo', pagoPor: 'Cristian' },
+        { id: '4798', nome: 'Azul Itau Platinum', final: '4798', status: 'encerrado', pagoPor: 'Cristian' }
+      ],
+      tx: [
+        { id: 1, data: '2026-11-10', desc: 'Mercado', valor: 1500, tipo: 'variavel', cat: 'Mercado', quem: 'Conjunto', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 2, data: '2026-11-12', desc: 'Azul Viagem', valor: 307.94, tipo: 'parcelada', cat: 'Viagens', quem: 'Conjunto', fatura: '2026-12', cur: 8, tot: 12, ativo: true, rev: false, cardId: '4798' }
+      ],
+      off: [
+        { id: 10, nome: 'Salário Cristian', quem: 'Cristian', kind: 'receita', valor: 12000, vencTipo: '5_util', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' },
+        { id: 11, nome: 'Salário Pedro', quem: 'Pedro', kind: 'receita', valor: 9000, vencTipo: 'ultimo_dia', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' },
+        { id: 12, nome: 'Financiamento Carro', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2378.59, venc: 10, inicio: '2025-07', fim: '2029-06', np: 48, cat: 'Transporte', freq: 'mensal' },
+        { id: 13, nome: 'SulAmérica', quem: 'Cristian', pagoPor: 'Pedro', kind: 'despesa', valor: 650, venc: 30, inicio: '2026-01', fim: null, cat: 'Saúde', freq: 'mensal' },
+        { id: 14, nome: 'Seguro do Carro', quem: 'Conjunto', pagoPor: 'Cartao', kind: 'despesa', valor: 350, venc: 10, inicio: '2026-01', fim: null, cat: 'Transporte', freq: 'mensal' }
+      ],
+      settings: { base: '2026-12', horizon: 12, flowEnd: '2027-12' }
+    });
+    const tabs = ['mes', 'cartao', 'fora', 'imp', 'geral', 'fluxo', 'projetos', 'metas', 'lanc', 'hist', 'planos', 'cen', 'irpf', 'prem'];
+    const out = {};
+    for (const t of tabs) {
+      tab = t;
+      render();
+      out[t] = document.getElementById('main').innerHTML;
+    }
+    openGuideModal();
+    out.__guide = document.getElementById('qmodal').innerHTML;
+    act({ dataset: { act: 'reset-welcome' }, closest: () => null });
+    out.__resetTab = tab;
+    out.__resetHasBanner = document.getElementById('main').innerHTML.includes('welcome-banner');
+    out
+  `, ctx);
+
+  for (const t of ['mes', 'cartao', 'fora', 'imp', 'geral', 'fluxo', 'projetos', 'metas', 'lanc', 'hist', 'planos', 'cen', 'irpf', 'prem']) {
+    assert.ok(outputs[t] && outputs[t].length > 100, `aba "${t}" deve renderizar conteúdo`);
+  }
+  assert.ok(outputs.mes.includes('hero-acerto'), 'aba mes deve renderizar hero-acerto');
+  assert.ok(outputs.mes.includes('loan-strip'), 'aba mes deve renderizar loan-strip do financiamento');
+  assert.ok(outputs.cartao.includes('iron-card') && outputs.cartao.includes('iron-card closed'), 'aba cartao deve renderizar Iron Cards ativo e encerrado');
+  assert.ok(outputs.fora.includes('loan-card') && outputs.fora.includes('💳 Cartão'), 'aba fora deve renderizar loan-card e badge Cartão');
+  assert.ok(outputs.geral.includes('horizon-grid'), 'aba geral deve renderizar horizon-grid (Curto/Médio/Longo Prazo)');
+  assert.ok(outputs.__guide.includes('No cartão') && outputs.__guide.includes('5º dia útil'), 'guia modal atualizado');
+  assert.equal(outputs.__resetTab, 'mes', 'reset-welcome deve navegar para aba mes');
+  assert.equal(outputs.__resetHasBanner, true, 'reset-welcome deve reexibir welcome-banner');
+  assert.ok(elements.get('mob-bar').innerHTML.length > 0, 'barra mobile atualizada');
+});
+
+console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
+if (failed > 0) process.exit(1);
