@@ -616,5 +616,106 @@ test('11. Todas as 14 abas, o Guia Rápido e reset-welcome renderizam sem erros 
   assert.ok(elements.get('mob-bar').innerHTML.length > 0, 'barra mobile atualizada');
 });
 
+test('12. Importador JSON de contrato de financiamento + Tabela PRICE + Seguro Prestamista + Simulador com taxa real', () => {
+  const { ctx } = createAppContext();
+  const sampleJson = `\`\`\`json
+  {
+    "contrato": {
+      "credor": "Banco Exemplo S.A.",
+      "numero_operacao": "111111",
+      "numero_contrato_credito": "222222",
+      "data_contratacao": "2025-12-20",
+      "forma_pagamento": "Debito Automatico",
+      "conta_debito": { "banco": "001", "agencia": "0001", "conta": "12345-6" }
+    },
+    "veiculo": {
+      "marca": "MarcaX",
+      "modelo": "SUV 1.6 CVT",
+      "ano_fabricacao": 2020,
+      "ano_modelo": 2021,
+      "cor": "Preta",
+      "combustivel": "Flex",
+      "placa": "ABC1D23",
+      "fornecedor": "Loja Exemplo Ltda"
+    },
+    "valores": {
+      "valor_veiculo_vista": 80000.00,
+      "valor_entrada": 10000.00,
+      "valor_liquido_liberado": 70000.00,
+      "seguro_protecao_financeira": 4800.00,
+      "registro_contrato_detran": 250.00,
+      "tarifa_avaliacao_bens": 700.00,
+      "iof_total": 2400.00,
+      "valor_total_financiado": 78150.00
+    },
+    "financiamento": {
+      "sistema_amortizacao": "PRICE",
+      "numero_parcelas": 48,
+      "valor_parcela": 2350.00,
+      "dia_vencimento": 26,
+      "data_primeira_parcela": "2026-01-26",
+      "data_ultima_parcela": "2029-12-26",
+      "taxa_juros": { "diaria_percent": 0.0525, "mensal_percent": 1.59, "anual_percent": 20.84 },
+      "cet": { "mensal_percent": 2.11, "anual_percent": 28.95 },
+      "regras": { "amortizacao_antecipada": "Desconto proporcional dos juros à taxa contratada (1.59% a.m.)" }
+    },
+    "seguro_prestamista": {
+      "seguradora": "Seguradora Exemplo S.A.",
+      "certificado": "CERT-001",
+      "apolice_coletiva": "AP-001",
+      "premio_total": 4800.00,
+      "restituicao_quitacao_antecipada": true,
+      "assistencia_24h_telefone": "08001234567",
+      "coberturas": [
+        { "tipo": "Morte", "limite": 70000.00, "premio": 4000.00, "carencia_dias": 90 }
+      ]
+    }
+  }
+  \`\`\`[cite: 1, 2]`;
+  ctx.__rawJson = sampleJson;
+  const res = vm.runInContext(`
+    const parsed = parseLoanContractJson(__rawJson);
+    S = mig({
+      cards: [],
+      tx: [],
+      off: [
+        { id: 700, quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', freq: 'mensal', ...parsed.patch, contrato: parsed.contrato }
+      ],
+      paid: { '2026-12': { 700: true } },
+      settings: { base: '2026-12', horizon: 12 }
+    });
+    const st = loanStats(S.off[0], '2026-12');
+    tab = 'fora';
+    render();
+    const htmlFora = document.getElementById('main').innerHTML;
+    act({ dataset: { act: 'loan-amort', id: '700' }, closest: () => null });
+    const amortAfter = structuredClone(S.extras.amort);
+    ({ parsed, st, htmlFora, amortAfter })
+  `, ctx);
+
+  assert.equal(res.parsed.patch.nome, 'MarcaX SUV 1.6 CVT (Financiamento)');
+  assert.equal(res.parsed.patch.np, 48);
+  assert.equal(res.parsed.patch.venc, 26);
+  assert.equal(res.parsed.patch.inicio, '2026-01');
+  assert.equal(res.parsed.patch.fim, '2029-12');
+  assert.equal(res.st.pagas, 12, 'jan..dez/2026 com dez paga = 12 pagas');
+  assert.equal(res.st.faltam, 36, '36 parcelas restantes');
+  assert.equal(res.st.hasRate, true);
+  assert.equal(res.st.taxaMensal, 1.59);
+  // VP de 36 parcelas de 2350 a 1.59% a.m.
+  const expectedPV = 2350 * (1 - Math.pow(1.0159, -36)) / 0.0159;
+  approx(res.st.pvHoje, expectedPV, 'Valor presente (quitação hoje)');
+  approx(res.st.jurosRestantes, 36 * 2350 - expectedPV, 'economia de juros na quitação');
+  approx(res.st.restituicaoSeguro, 4800 * (36 / 48), 'restituição proporcional 36/48 do seguro prestamista');
+  approx(res.st.quitacaoLiquida, expectedPV - 3600, 'quitação líquida após restituição do seguro');
+  const expectedLast = 2350 / Math.pow(1.0159, 36);
+  approx(res.st.custoAnteciparUltima, expectedLast, 'custo de antecipar a 48ª parcela hoje');
+  assert.ok(res.st.econAnteciparPct >= 40 && res.st.econAnteciparPct <= 46, 'desconto da última parcela ~43%');
+  assert.equal(res.amortAfter.jurosMes, 1.59, 'Simulador deve carregar taxa real de 1,59% a.m.');
+  assert.equal(res.amortAfter.meses, 36);
+  approx(res.amortAfter.saldo, Math.round(expectedPV), 'Simulador deve carregar saldo VP real', 1);
+  assert.ok(res.htmlFora.includes('loan-opp') && res.htmlFora.includes('Ficha completa do contrato'), 'rFora deve renderizar faixa de oportunidade e ficha do contrato');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
 if (failed > 0) process.exit(1);

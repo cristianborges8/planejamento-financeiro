@@ -429,6 +429,21 @@ main{padding:22px 26px 94px;max-width:1380px;margin:auto}
 }
 .loan-stats div small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .loan-stats div b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.loan-opp{
+  background:linear-gradient(135deg,rgba(48,91,243,.10),rgba(74,210,149,.08));
+  border:1px solid rgba(48,91,243,.24);
+  border-radius:12px;
+  padding:10px 13px;
+  font-size:12.5px;
+  display:grid;
+  gap:5px;
+  line-height:1.45;
+}
+.loan-sheet{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:10px;
+}
 .loan-strip{
   display:flex;
   flex-wrap:wrap;

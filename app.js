@@ -1399,7 +1399,7 @@ function rMes(){
     ${off.length?`<div class="tw"><table><tr><th class="l">Status</th><th class="l">Item</th><th>Data</th><th>Valor</th></tr>${off.map(o=>{const onCard=isOffOnCard(o),ok=isPaid(ym,o.id),ds=dueStatus(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'&&!onCard?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok||onCard?'opacity:.68':''}"><td class="l">${o.kind==='receita'?'<span class="pos">💰</span>':onCard?'<span class="due-badge due-later" title="Já contabilizado na fatura do cartão — não duplica">💳 Cartão</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${o.quem}${o.quem==='Conjunto'?' · 50/50':''}${esc(pTag)})</small></td><td>${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:esc(vencLabel(o,ym))}</td><td class="${onCard?'note':o.kind==='receita'?'pos':'neg'}">${onCard?`(${num(offAmt(o)*weight(o.quem))})`:(o.kind==='receita'?'+':'-')+num(offAmt(o)*weight(o.quem))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
   </div>
   ${activeLoans(ym).filter(l=>!l.quitado).map(l=>`<div class="loan-strip" data-act="go-tab" data-go="fora" title="Abrir painel completo de financiamentos">
-    <div><b>🚗 ${esc(l.o.nome)}</b>${isOffOnCard(l.o)?' <span class="pill-orig">💳 no cartão</span>':''} <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
+    <div><b>🚗 ${esc(l.o.nome)}</b>${isOffOnCard(l.o)?' <span class="pill-orig">💳 no cartão</span>':''} <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${l.hasRate?`quitação ~${brl(l.pvHoje)} · nominal ${brl(l.restVal)}`:brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
     <span class="due-badge due-soon">${l.pct}% pago →</span>
   </div>`).join('')}
 
@@ -2148,6 +2148,75 @@ function rLanc(){
   <div class="note">Dica: selecione múltiplos itens na 1ª coluna para alterar Quem, Tipo, Categoria ou excluir em lote. Lançamentos "Cristian" ou "Pedro" são 100% individuais; apenas "Conjunto" é dividido 50/50.</div></div>`;
 }
 const OCATS=['Moradia','Transporte','Impostos','Saúde','Educação','Seguros','Lazer','Outros'];
+function parseLoanContractJson(rawText){
+  let txt=String(rawText||'').trim();
+  if(!txt)throw new Error('Cole o JSON do contrato antes de ler.');
+  // Remove cercas markdown ```json ... ``` e citações finais como [cite: ...]
+  txt=txt.replace(/^```(?:json)?\s*/i,'').replace(/```[\s\S]*$/,'').trim();
+  const s=txt.indexOf('{'),e=txt.lastIndexOf('}');
+  if(s>=0&&e>s)txt=txt.slice(s,e+1);
+  const j=JSON.parse(txt);
+  const c=j.contrato||{},v=j.veiculo||{},val=j.valores||{},f=j.financiamento||{},sp=j.seguro_prestamista||{};
+  const veicNome=[v.marca,v.modelo].filter(Boolean).join(' ').trim();
+  const inicio=f.data_primeira_parcela?String(f.data_primeira_parcela).slice(0,7):'';
+  const fim=f.data_ultima_parcela?String(f.data_ultima_parcela).slice(0,7):'';
+  const np=+(f.numero_parcelas||0)||(inicio&&fim?Math.max(1,diffM(inicio,fim)+1):0);
+  const pmt=+(f.valor_parcela||0);
+  const venc=+(f.dia_vencimento||(f.data_primeira_parcela?String(f.data_primeira_parcela).slice(8,10):0))||null;
+  const contaDeb=c.conta_debito?`Banco ${c.conta_debito.banco||''} · Ag ${c.conta_debito.agencia||''} · Cc ${c.conta_debito.conta||''}`.replace(/\s+/g,' ').trim():(typeof c.conta_debito==='string'?c.conta_debito:'');
+  const contrato={
+    credor:c.credor||'',
+    numeroOperacao:c.numero_operacao||'',
+    numeroContrato:c.numero_contrato_credito||'',
+    dataContratacao:c.data_contratacao||'',
+    formaPagamento:c.forma_pagamento||'',
+    contaDebito:contaDeb,
+    veiculo:veicNome||'',
+    anoFab:v.ano_fabricacao||'',
+    anoMod:v.ano_modelo||'',
+    cor:v.cor||'',
+    combustivel:v.combustivel||'',
+    placa:v.placa||'',
+    chassi:v.chassi||'',
+    fornecedor:v.fornecedor||'',
+    valorVista:+(val.valor_veiculo_vista||0),
+    entrada:+(val.valor_entrada||0),
+    valorLiquido:+(val.valor_liquido_liberado||0),
+    valorFinanciado:+(val.valor_total_financiado||0),
+    seguroPrestamista:+(val.seguro_protecao_financeira||sp.premio_total||0),
+    iofTotal:+(val.iof_total||0),
+    tarifasDetranAvaliacao:+((+(val.registro_contrato_detran||0))+(+(val.tarifa_avaliacao_bens||0))).toFixed(2),
+    sistema:f.sistema_amortizacao||'PRICE',
+    taxaDiaria:+(f.taxa_juros?.diaria_percent||0),
+    taxaMensal:+(f.taxa_juros?.mensal_percent||0),
+    taxaAnual:+(f.taxa_juros?.anual_percent||0),
+    cetMensal:+(f.cet?.mensal_percent||0),
+    cetAnual:+(f.cet?.anual_percent||0),
+    amortizacaoRegra:f.regras?.amortizacao_antecipada||'',
+    seguradora:sp.seguradora||'',
+    certificado:sp.certificado||'',
+    apolice:sp.apolice_coletiva||'',
+    vigenciaInicio:sp.vigencia_inicio||'',
+    vigenciaFim:sp.vigencia_fim||'',
+    premioLiquido:+(sp.premio_liquido||0),
+    premioIof:+(sp.iof||0),
+    restituicaoQuitacao:sp.restituicao_quitacao_antecipada!==false&&(+(val.seguro_protecao_financeira||sp.premio_total||0)>0),
+    sorteios:Array.isArray(sp.numeros_sorteio_semanal)?sp.numeros_sorteio_semanal:[],
+    assistencia24h:sp.assistencia_24h_telefone||'',
+    coberturas:Array.isArray(sp.coberturas)?sp.coberturas:[]
+  };
+  const patch={
+    nome:veicNome?`${veicNome} (Financiamento)`:'Financiamento',
+    valor:pmt||undefined,
+    venc:venc||undefined,
+    vencTipo:'fixo',
+    inicio:inicio||undefined,
+    fim:fim||(inicio&&np?addM(inicio,np-1):undefined),
+    np:np||undefined,
+    cat:'Transporte'
+  };
+  return {patch,contrato};
+}
 function loanStats(o,refYm=S.settings.base){
   const total=Math.max(1,(+o.np||0)||(o.fim&&o.inicio?Math.max(1,diffM(o.inicio,o.fim)+1):1));
   const ant=Math.max(0,+o.antecipadas||0);
@@ -2159,10 +2228,29 @@ function loanStats(o,refYm=S.settings.base){
   const pmt=offV(o,refYm);
   const endYm=o.fim||addM(o.inicio,Math.max(0,total-1-ant));
   const curNum=Math.min(total,elapsedBefore+1);
-  return {o,total,ant,pagas,faltam,pct,pmt,pagoVal:pagas*pmt,restVal:faltam*pmt,endYm,curNum,curPaid,quitado:faltam===0};
+  const restVal=faltam*pmt;
+  const c=o.contrato||null;
+  const taxaMensal=+(c?.taxaMensal||0);
+  const hasRate=taxaMensal>0;
+  const r=taxaMensal/100;
+  const pvHoje=faltam>0?(hasRate?pmt*(1-Math.pow(1+r,-faltam))/r:restVal):0;
+  const jurosRestantes=Math.max(0,restVal-pvHoje);
+  const seguroTot=+(c?.seguroPrestamista||0);
+  const restituicaoSeguro=(c?.restituicaoQuitacao&&seguroTot>0&&faltam>0)?+(seguroTot*(faltam/total)).toFixed(2):0;
+  const quitacaoLiquida=Math.max(0,pvHoje-restituicaoSeguro);
+  const custoAnteciparUltima=(hasRate&&faltam>0)?pmt/Math.pow(1+r,faltam):pmt;
+  const econAnteciparUltima=Math.max(0,pmt-custoAnteciparUltima);
+  const econAnteciparPct=pmt>0?Math.round((econAnteciparUltima/pmt)*100):0;
+  const jurosMesAtual=(hasRate&&faltam>0)?pvHoje*r:0;
+  const amortMesAtual=(hasRate&&faltam>0)?Math.max(0,pmt-jurosMesAtual):pmt;
+  return {o,c,total,ant,pagas,faltam,pct,pmt,pagoVal:pagas*pmt,restVal,endYm,curNum,curPaid,quitado:faltam===0,
+    hasRate,taxaMensal,pvHoje:+pvHoje.toFixed(2),jurosRestantes:+jurosRestantes.toFixed(2),
+    restituicaoSeguro,quitacaoLiquida:+quitacaoLiquida.toFixed(2),
+    custoAnteciparUltima:+custoAnteciparUltima.toFixed(2),econAnteciparUltima:+econAnteciparUltima.toFixed(2),econAnteciparPct,
+    jurosMesAtual:+jurosMesAtual.toFixed(2),amortMesAtual:+amortMesAtual.toFixed(2)};
 }
 function activeLoans(refYm=S.settings.base){
-  return S.off.filter(o=>o.kind!=='receita'&&((+o.np||0)>1||(o.fim&&o.inicio&&diffM(o.inicio,o.fim)>=1&&/carro|veic|moto|financ|emprest|consorc|imovel|apart|parc/i.test((o.nome||'')+' '+(o.cat||'')))))
+  return S.off.filter(o=>o.kind!=='receita'&&((+o.np||0)>1||o.contrato||(o.fim&&o.inicio&&diffM(o.inicio,o.fim)>=1&&/carro|veic|moto|financ|emprest|consorc|imovel|apart|parc/i.test((o.nome||'')+' '+(o.cat||'')))))
     .map(o=>loanStats(o,refYm));
 }
 function rFora(){
@@ -2180,13 +2268,69 @@ function rFora(){
   const loans=activeLoans(ref);
   const loansPanel=loans.length?`<div class="sec-lbl">Financiamentos &amp; Parcelamentos (ex.: Carro)</div>
   <div class="loan-grid">${loans.map(l=>{
-    const ico=/carro|veic|moto|auto/i.test(l.o.nome+' '+l.o.cat)?'🚗':/imovel|casa|apart/i.test(l.o.nome)?'🏠':'📄';
-    const isConj=l.o.quem==='Conjunto',onCard=isOffOnCard(l.o);
+    const ico=/carro|veic|moto|auto|kicks|nissan/i.test(l.o.nome+' '+l.o.cat+' '+(l.c?.veiculo||''))?'🚗':/imovel|casa|apart/i.test(l.o.nome)?'🏠':'📄';
+    const isConj=l.o.quem==='Conjunto',onCard=isOffOnCard(l.o),c=l.c;
+    const subParts=[
+      c?.placa?`${esc(c.placa)}${c.anoFab&&c.anoMod?` (${c.anoFab}/${c.anoMod})`:''}`:'',
+      c?.credor?esc(c.credor):'',
+      `${l.o.quem}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''}`,
+      onCard?'<b>💳 Pago no cartão</b>':`Pago por: <b>${esc(l.o.pagoPor||'Cristian')}</b>`,
+      l.o.venc?`Venc. dia ${l.o.venc}`:'',
+      l.ant?`${l.ant} antecipada(s)`:''
+    ].filter(Boolean).join(' · ');
+    const oppBox=(l.hasRate&&!l.quitado)?`<div class="loan-opp">
+      <div><b>💡 Antecipar última parcela (${l.total}ª) hoje:</b> <span class="pos"><b>~${brl(l.custoAnteciparUltima)}</b></span> <span class="note">(economia de <b>${brl(l.econAnteciparUltima)}</b> · <b>${l.econAnteciparPct}% off</b> na Tabela ${esc(c?.sistema||'PRICE')} a ${l.taxaMensal.toFixed(2).replace('.',',')}% a.m.)</span></div>
+      <div><b>💰 Quitação total estimada hoje:</b> <b>~${brl(l.pvHoje)}</b> <span class="note">(economiza <b>${brl(l.jurosRestantes)}</b> em juros vs nominal ${brl(l.restVal)}${l.restituicaoSeguro>0?` · + restituição est. seguro prestamista <b>~${brl(l.restituicaoSeguro)}</b> → líquido <b class="pos">~${brl(l.quitacaoLiquida)}</b>`:''})</span></div>
+    </div>`:'';
+    const cobHtml=(c?.coberturas||[]).length?`<ul class="det-list">${c.coberturas.map(cb=>`<li><span><b>${esc(cb.tipo||'')}</b>${cb.max_parcelas?` (até ${cb.max_parcelas} parc.)`:''}${cb.carencia_dias?` · carência ${cb.carencia_dias}d`:''}${cb.franquia_itt_dias?` · franquia ${cb.franquia_itt_dias}d`:''}</span><b>${cb.limite?`Limite ${brl(cb.limite)}`:''}${cb.premio?` · prêmio ${brl(cb.premio)}`:''}</b></li>`).join('')}</ul>`:'';
+    const contractDrawer=c?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px">📋 Ficha completa do contrato, taxas &amp; seguro prestamista</summary><div class="acc-body" style="padding:12px">
+      <div class="loan-sheet">
+        <div class="det-box">
+          <h4>💰 Raio-X Financeiro (${esc(c.sistema||'PRICE')})</h4>
+          <ul class="det-list">
+            ${c.valorVista?`<li><span>Valor do veículo à vista</span><b>${brl(c.valorVista)}</b></li>`:''}
+            ${c.entrada?`<li><span>Entrada paga</span><b>${brl(c.entrada)}</b></li>`:''}
+            ${c.valorFinanciado?`<li><span>Valor total financiado</span><b>${brl(c.valorFinanciado)}</b></li>`:''}
+            ${c.iofTotal?`<li><span>IOF total</span><b>${brl(c.iofTotal)}</b></li>`:''}
+            ${c.tarifasDetranAvaliacao?`<li><span>Tarifas (Detran + Avaliação)</span><b>${brl(c.tarifasDetranAvaliacao)}</b></li>`:''}
+            ${c.taxaMensal?`<li><span>Taxa de juros</span><b>${c.taxaMensal.toFixed(2).replace('.',',')}% a.m.${c.taxaAnual?` (${c.taxaAnual.toFixed(2).replace('.',',')}% a.a.)`:''}</b></li>`:''}
+            ${c.cetMensal?`<li><span>CET (Custo Efetivo Total)</span><b>${c.cetMensal.toFixed(2).replace('.',',')}% a.m.${c.cetAnual?` (${c.cetAnual.toFixed(2).replace('.',',')}% a.a.)`:''}</b></li>`:''}
+            ${l.hasRate&&!l.quitado?`<li><span>Parcela atual (Amort. / Juros)</span><b>${brl(l.amortMesAtual)} / <span class="neg">${brl(l.jurosMesAtual)}</span></b></li>`:''}
+          </ul>
+          ${c.amortizacaoRegra?`<div class="note" style="margin-top:6px"><b>Regra de antecipação:</b> ${esc(c.amortizacaoRegra)}</div>`:''}
+        </div>
+        <div class="det-box">
+          <h4>🚘 Veículo &amp; Contrato</h4>
+          <ul class="det-list">
+            ${c.veiculo?`<li><span>Veículo</span><b>${esc(c.veiculo)}</b></li>`:''}
+            ${(c.anoFab||c.cor||c.combustivel)?`<li><span>Ano / Cor / Combustível</span><b>${[c.anoFab&&c.anoMod?`${c.anoFab}/${c.anoMod}`:c.anoFab,c.cor,c.combustivel].filter(Boolean).map(esc).join(' · ')}</b></li>`:''}
+            ${c.placa?`<li><span>Placa</span><b>${esc(c.placa)}</b></li>`:''}
+            ${c.chassi?`<li><span>Chassi</span><b style="font-size:11px">${esc(c.chassi)}</b></li>`:''}
+            ${c.credor?`<li><span>Credor</span><b>${esc(c.credor)}</b></li>`:''}
+            ${(c.numeroContrato||c.numeroOperacao)?`<li><span>Contrato / Operação</span><b>${[c.numeroContrato,c.numeroOperacao].filter(Boolean).map(esc).join(' · ')}</b></li>`:''}
+            ${c.formaPagamento?`<li><span>Pagamento</span><b>${esc(c.formaPagamento)}${c.contaDebito?` (${esc(c.contaDebito)})`:''}</b></li>`:''}
+            ${c.fornecedor?`<li><span>Fornecedor</span><b>${esc(c.fornecedor)}</b></li>`:''}
+          </ul>
+        </div>
+        ${(c.seguroPrestamista||c.seguradora)?`<div class="det-box">
+          <h4>🛡️ Seguro Prestamista ${c.restituicaoQuitacao?'<span class="due-badge due-ok" style="font-size:10px">Restituível na quitação</span>':''}</h4>
+          <ul class="det-list">
+            ${c.seguradora?`<li><span>Seguradora</span><b>${esc(c.seguradora)}</b></li>`:''}
+            ${c.seguroPrestamista?`<li><span>Prêmio total (embutido)</span><b>${brl(c.seguroPrestamista)}</b></li>`:''}
+            ${l.restituicaoSeguro>0?`<li><span>Restituição estimada hoje</span><b class="pos">~${brl(l.restituicaoSeguro)}</b></li>`:''}
+            ${c.certificado?`<li><span>Certificado / Apólice</span><b style="font-size:11px">${esc(c.certificado)}${c.apolice?` · ${esc(c.apolice)}`:''}</b></li>`:''}
+            ${c.assistencia24h?`<li><span>Assistência 24h</span><b>${esc(c.assistencia24h)}</b></li>`:''}
+            ${(c.sorteios||[]).length?`<li><span>Números da sorte</span><b style="font-size:11px">${c.sorteios.map(esc).join(' · ')}</b></li>`:''}
+          </ul>
+          ${cobHtml?`<div class="note" style="margin:6px 0 3px"><b>Coberturas:</b></div>${cobHtml}`:''}
+        </div>`:''}
+      </div>
+    </div></details>`:'';
     return `<div class="loan-card">
       <div class="loan-hdr">
         <div>
           <div class="loan-title">${ico} ${esc(l.o.nome)}</div>
-          <div class="loan-sub">${l.o.quem}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''} · ${onCard?'<b>💳 Pago no cartão (não duplica)</b>':`Pago por: <b>${esc(l.o.pagoPor||'Cristian')}</b>`}${l.ant?` · ${l.ant} antecipada(s)`:''}</div>
+          <div class="loan-sub">${subParts}</div>
         </div>
         <span class="due-badge ${l.quitado?'due-ok':'due-soon'}">${l.quitado?'Quitado ✓':`Parcela ${l.curNum}/${l.total}`}</span>
       </div>
@@ -2199,15 +2343,18 @@ function rFora(){
       </div>
       <div class="loan-stats">
         <div><small>Já pago</small><b>${brl(l.pagoVal)}</b></div>
-        <div><small>Falta pagar</small><b>${brl(l.restVal)}</b></div>
+        <div><small>${l.hasRate?'Quitação hoje (VP)':'Falta pagar'}</small><b>${brl(l.hasRate?l.pvHoje:l.restVal)}</b></div>
         <div><small>Parcela</small><b>${brl(l.pmt)}</b></div>
         <div><small>Quita em</small><b>${lab(l.endYm)}</b></div>
       </div>
+      ${oppBox}
       <div class="bar" style="margin:0">
         ${!l.quitado&&!onCard&&offActive(l.o,ref)?`<button class="b ${l.curPaid?'g':''}" data-act="quick-pay" data-id="${l.o.id}" data-ym="${ref}" style="padding:5px 10px;font-size:12px" ${l.curPaid?'disabled':''}>${l.curPaid?`✓ ${lab(ref)} paga`:`✓ Marcar ${lab(ref)} paga`}</button>`:''}
         ${!l.quitado?`<button class="b g" data-act="loan-antecipar" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px" title="Abate 1 parcela do final do contrato">⚡ Antecipar 1 parcela</button>`:''}
         <button class="b g" data-act="loan-amort" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">🧪 Simular quitação</button>
+        <button class="b g" data-act="loan-contract" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${c?'✏️ Editar contrato':'📄 Importar contrato'}</button>
       </div>
+      ${contractDrawer}
     </div>`;
   }).join('')}</div>`:'';
   const catOpts=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===(sel||'Outros')?'selected':''}>${esc(c)}</option>`).join('');
@@ -2814,11 +2961,11 @@ function bind(m){
     S.extras.amort=S.extras.amort||{};S.extras.amort.offId=aos.value;
     const o=S.off.find(x=>String(x.id)===String(aos.value));
     if(o){
-      const base=S.settings.base,pmt=+offV(o,base).toFixed(2);
-      const rem=o.fim&&o.fim>=base?(diffM(base,o.fim)+1):(o.np?Math.max(1,o.np-Math.max(0,diffM(o.inicio,base))):36);
-      const r=(+S.extras.amort.jurosMes||0.85)/100;
-      const pv=r>0?pmt*(1-Math.pow(1+r,-rem))/r:pmt*rem;
-      S.extras.amort.nome=o.nome;S.extras.amort.pmt=pmt;S.extras.amort.meses=rem;S.extras.amort.saldo=Math.round(pv);
+      const st=loanStats(o,S.settings.base);
+      const jurosMes=st.hasRate?st.taxaMensal:(+S.extras.amort.jurosMes||0.85);
+      const r=jurosMes/100,rem=Math.max(1,st.faltam);
+      const pv=st.hasRate?st.pvHoje:(r>0?st.pmt*(1-Math.pow(1+r,-rem))/r:st.restVal);
+      S.extras.amort.nome=o.nome;S.extras.amort.pmt=+st.pmt.toFixed(2);S.extras.amort.meses=rem;S.extras.amort.jurosMes=jurosMes;S.extras.amort.saldo=Math.round(pv);
     }
     saveRender();
   });
@@ -2991,11 +3138,8 @@ function act(el){
   else if(a==='del-x'){const l=el.closest('tr').dataset.list;S.extras[l]=S.extras[l].filter(x=>x.id!==id)}
   else if(a==='add-cat'){const n=prompt('Nome da nova categoria:');if(!n)return;S.off.push({id:Date.now(),nome:'Novo item',quem:'Conjunto',kind:'despesa',valor:0,inicio:S.settings.base,fim:null,cat:n.trim(),freq:'mensal'})}
   else if(a==='add-off'){const d=el.dataset;S.off.push({id:Date.now(),nome:d.nome||'Novo item',quem:d.quem||'Conjunto',pagoPor:'Cristian',kind:d.kind||'despesa',valor:0,inicio:S.settings.base,fim:null,cat:d.cat||'',freq:d.freq||'mensal'})}
-  else if(a==='add-loan'){
-    const b=S.settings.base,np=48;
-    S.off.push({id:Date.now(),nome:'Parcela Carro',quem:'Conjunto',pagoPor:'Cristian',kind:'despesa',valor:2378.59,venc:10,inicio:b,fim:addM(b,np-1),np,antecipadas:0,cat:'Transporte',freq:'mensal'});
-    logAudit('Financiamento criado','Parcela Carro (48x · R$ 2.378,59)');
-  }
+  else if(a==='add-loan'){openLoanContractModal(null);return}
+  else if(a==='loan-contract'){openLoanContractModal(el.dataset.id);return}
   else if(a==='loan-antecipar'){
     const o=S.off.find(x=>String(x.id)===String(el.dataset.id));
     if(!o)return;
@@ -3011,9 +3155,10 @@ function act(el){
     const o=S.off.find(x=>String(x.id)===String(el.dataset.id));
     if(o){
       const st=loanStats(o,S.settings.base);
-      const r=(+S.extras.amort?.jurosMes||0.85)/100;
-      const pv=r>0?st.pmt*(1-Math.pow(1+r,-Math.max(1,st.faltam)))/r:st.restVal;
-      S.extras.amort=Object.assign(S.extras.amort||{},{offId:String(o.id),nome:o.nome,pmt:+st.pmt.toFixed(2),meses:Math.max(1,st.faltam),saldo:Math.round(pv)});
+      const jurosMes=st.hasRate?st.taxaMensal:(+S.extras.amort?.jurosMes||0.85);
+      const r=jurosMes/100,rem=Math.max(1,st.faltam);
+      const pv=st.hasRate?st.pvHoje:(r>0?st.pmt*(1-Math.pow(1+r,-rem))/r:st.restVal);
+      S.extras.amort=Object.assign(S.extras.amort||{},{offId:String(o.id),nome:o.nome,pmt:+st.pmt.toFixed(2),meses:rem,jurosMes,saldo:Math.round(pv)});
     }
     cenMode='amort';tab='cen';save();render();return;
   }
@@ -3875,6 +4020,115 @@ function openQuickAdd(mode='cartao'){
       (S.settings.varItems=S.settings.varItems||[]).push({id:Date.now(),nome:desc,quem,cat,valor:val,inicio:ym,fim,ativo:true});
     }
     logAudit('Lançamento rápido',`${mode}: ${desc} (${brl(val)} · ${quem} · ${lab(ym)})`);
+    qm.hidden=true;save();render();
+  };
+}
+function openLoanContractModal(offId){
+  const qm=document.getElementById('qmodal');if(!qm)return;
+  const existing=offId!=null?S.off.find(x=>String(x.id)===String(offId)):null;
+  const b=S.settings.base;
+  let draftC=existing?.contrato?structuredClone(existing.contrato):{};
+  const v=(k,def)=>existing?(existing[k]??def):def;
+  qm.hidden=false;
+  qm.innerHTML=`<div class="qbox qbox-wide">
+    <div class="bar" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">🚗 ${existing?'Contrato do Financiamento':'Novo Financiamento'}</h2>
+      <button class="b g" type="button" id="lc-x" style="padding:4px 10px">✕</button>
+    </div>
+    <div class="guide-card" style="margin-bottom:12px">
+      <b>📋 Importar JSON do contrato (opcional — preenche tudo em 1 clique)</b>
+      <div class="note" style="margin:3px 0 6px">Cole abaixo o JSON extraído do contrato (incl. financiamento e seguro prestamista). Os dados ficam salvos apenas na sua conta privada (Supabase), nunca no código público.</div>
+      <textarea id="lc-json" class="wa-preview" style="min-height:92px;margin-top:0" placeholder='{ "contrato": {...}, "veiculo": {...}, "valores": {...}, "financiamento": {...}, "seguro_prestamista": {...} }'></textarea>
+      <div class="bar" style="margin:8px 0 0;justify-content:space-between">
+        <button class="b" type="button" id="lc-parse">⚡ Ler JSON e preencher</button>
+        <span id="lc-msg" class="note" style="margin:0"></span>
+      </div>
+    </div>
+    <div class="fire-grid">
+      <label style="grid-column:span 2">Descrição / Veículo<input id="lc-nome" value="${esc(v('nome','Financiamento Carro'))}"></label>
+      <label>Valor da parcela (R$)<input id="lc-val" type="number" step="0.01" value="${v('valor',0)}"></label>
+      <label>Nº parcelas<input id="lc-np" type="number" min="1" max="420" value="${v('np',48)}"></label>
+      <label>1ª parcela (mês)<input id="lc-ini" type="month" value="${v('inicio',b)}"></label>
+      <label>Última parcela (mês)<input id="lc-fim" type="month" value="${v('fim',addM(v('inicio',b),(+v('np',48)||48)-1))}"></label>
+      <label>Dia de vencimento<input id="lc-venc" type="number" min="1" max="31" value="${v('venc',26)}"></label>
+      <label>Quem (rateio)<select id="lc-quem">${['Conjunto','Cristian','Pedro'].map(q=>`<option value="${q}" ${v('quem','Conjunto')===q?'selected':''}>${q==='Conjunto'?'Conjunto (50/50)':q}</option>`).join('')}</select></label>
+      <label>Pago por<select id="lc-ppor">${[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','💳 No cartão']].map(([k,l])=>`<option value="${k}" ${v('pagoPor','Cristian')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+      <label>Taxa de juros (% a.m.)<input id="lc-taxa" type="number" step="0.01" value="${draftC.taxaMensal||''}" placeholder="ex: 1.50"></label>
+      <label>CET (% a.m.)<input id="lc-cet" type="number" step="0.01" value="${draftC.cetMensal||''}" placeholder="ex: 2.00"></label>
+      <label>Valor financiado (R$)<input id="lc-fin" type="number" step="0.01" value="${draftC.valorFinanciado||''}" placeholder="ex: 50000"></label>
+      <label>Valor à vista (R$)<input id="lc-vista" type="number" step="0.01" value="${draftC.valorVista||''}" placeholder="ex: 65000"></label>
+      <label>Entrada paga (R$)<input id="lc-ent" type="number" step="0.01" value="${draftC.entrada||''}" placeholder="ex: 15000"></label>
+      <label>Seguro prestamista (R$)<input id="lc-seg" type="number" step="0.01" value="${draftC.seguroPrestamista||''}" placeholder="ex: 2500"></label>
+      <label>Credor / Banco<input id="lc-cred" value="${esc(draftC.credor||'')}" placeholder="ex: Banco / Financeira"></label>
+      <label>Placa<input id="lc-placa" value="${esc(draftC.placa||'')}" placeholder="opcional"></label>
+    </div>
+    <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;margin:4px 0 12px;cursor:pointer">
+      <input type="checkbox" id="lc-rest" ${draftC.restituicaoQuitacao!==false?'checked':''}> Seguro prestamista com restituição proporcional na quitação antecipada
+    </label>
+    <div class="bar" style="justify-content:flex-end;margin:0">
+      <button class="b g" type="button" id="lc-cancel">Cancelar</button>
+      <button class="b" type="button" id="lc-save">Salvar financiamento ✓</button>
+    </div>
+  </div>`;
+  const close=()=>{qm.hidden=true};
+  qm.querySelector('#lc-x').onclick=close;
+  qm.querySelector('#lc-cancel').onclick=close;
+  qm.onclick=e=>{if(e.target===qm)close()};
+  qm.querySelector('#lc-parse').onclick=()=>{
+    const msg=qm.querySelector('#lc-msg');
+    try{
+      const {patch,contrato}=parseLoanContractJson(qm.querySelector('#lc-json').value);
+      draftC=Object.assign({},draftC,contrato);
+      if(patch.nome)qm.querySelector('#lc-nome').value=patch.nome;
+      if(patch.valor)qm.querySelector('#lc-val').value=patch.valor;
+      if(patch.np)qm.querySelector('#lc-np').value=patch.np;
+      if(patch.inicio)qm.querySelector('#lc-ini').value=patch.inicio;
+      if(patch.fim)qm.querySelector('#lc-fim').value=patch.fim;
+      if(patch.venc)qm.querySelector('#lc-venc').value=patch.venc;
+      if(contrato.taxaMensal)qm.querySelector('#lc-taxa').value=contrato.taxaMensal;
+      if(contrato.cetMensal)qm.querySelector('#lc-cet').value=contrato.cetMensal;
+      if(contrato.valorFinanciado)qm.querySelector('#lc-fin').value=contrato.valorFinanciado;
+      if(contrato.valorVista)qm.querySelector('#lc-vista').value=contrato.valorVista;
+      if(contrato.entrada)qm.querySelector('#lc-ent').value=contrato.entrada;
+      if(contrato.seguroPrestamista)qm.querySelector('#lc-seg').value=contrato.seguroPrestamista;
+      if(contrato.credor)qm.querySelector('#lc-cred').value=contrato.credor;
+      if(contrato.placa)qm.querySelector('#lc-placa').value=contrato.placa;
+      qm.querySelector('#lc-rest').checked=!!contrato.restituicaoQuitacao;
+      msg.innerHTML=`<span class="pos">✓ JSON lido com sucesso (${patch.np||'–'}x ${patch.valor?brl(patch.valor):''}${contrato.taxaMensal?` · ${contrato.taxaMensal}% a.m.`:''}). Confira e clique em Salvar!</span>`;
+    }catch(err){
+      msg.innerHTML=`<span class="neg">Erro ao ler JSON: ${esc(err.message)}</span>`;
+    }
+  };
+  qm.querySelector('#lc-save').onclick=()=>{
+    const nome=qm.querySelector('#lc-nome').value.trim();
+    const valor=+qm.querySelector('#lc-val').value;
+    const np=Math.max(1,+qm.querySelector('#lc-np').value||1);
+    const inicio=qm.querySelector('#lc-ini').value||b;
+    const fim=qm.querySelector('#lc-fim').value||addM(inicio,np-1);
+    const venc=+qm.querySelector('#lc-venc').value||null;
+    const quem=qm.querySelector('#lc-quem').value||'Conjunto';
+    const pagoPor=qm.querySelector('#lc-ppor').value||'Cristian';
+    if(!nome||!valor)return alert('Preencha descrição e valor da parcela.');
+    const contrato=Object.assign({},draftC,{
+      taxaMensal:+qm.querySelector('#lc-taxa').value||0,
+      cetMensal:+qm.querySelector('#lc-cet').value||0,
+      valorFinanciado:+qm.querySelector('#lc-fin').value||0,
+      valorVista:+qm.querySelector('#lc-vista').value||0,
+      entrada:+qm.querySelector('#lc-ent').value||0,
+      seguroPrestamista:+qm.querySelector('#lc-seg').value||0,
+      credor:qm.querySelector('#lc-cred').value.trim(),
+      placa:qm.querySelector('#lc-placa').value.trim(),
+      restituicaoQuitacao:!!qm.querySelector('#lc-rest').checked,
+      sistema:draftC.sistema||'PRICE'
+    });
+    const hasDetails=Object.values(contrato).some(x=>Array.isArray(x)?x.length>0:Boolean(x)&&x!=='PRICE');
+    if(existing){
+      Object.assign(existing,{nome,valor,np,inicio,fim,venc,vencTipo:'fixo',quem,pagoPor,cat:existing.cat||'Transporte',freq:'mensal',contrato:hasDetails?contrato:undefined});
+      logAudit('Contrato de financiamento atualizado',`${nome} (${np}x ${brl(valor)}${contrato.taxaMensal?` · ${contrato.taxaMensal}% a.m.`:''})`);
+    }else{
+      S.off.push({id:Date.now(),nome,quem,pagoPor,kind:'despesa',valor,venc,vencTipo:'fixo',inicio,fim,np,antecipadas:0,cat:'Transporte',freq:'mensal',contrato:hasDetails?contrato:undefined});
+      logAudit('Financiamento criado',`${nome} (${np}x ${brl(valor)}${contrato.taxaMensal?` · ${contrato.taxaMensal}% a.m.`:''})`);
+    }
     qm.hidden=true;save();render();
   };
 }
