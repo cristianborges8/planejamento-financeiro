@@ -3,7 +3,7 @@ const KEY='planejamento-financeiro-v1',SNAP_KEY='planejamento-financeiro-snaps-v
 const TIPOS={parcelada:'Parcelada',fixa:'Fixa',assinatura_mensal:'Assinatura mensal',assinatura_anual:'Assinatura anual',variavel:'Variável',ignorar:'Ignorar'};
 const GROUP={parcelada:'parcelas',fixa:'fixas',assinatura_mensal:'assinaturas',assinatura_anual:'assinaturas',variavel:'variaveis'};
 const GLAB={parcelas:'Parcelas',fixas:'Despesas fixas',assinaturas:'Assinaturas',variaveis:'Variáveis / Opcionais'};
-const GCOL={parcelas:'#305BF3',fixas:'#6FBAFC',assinaturas:'#D06978',variaveis:'#4E5C75'};
+const GCOL={parcelas:'#CE8A39',fixas:'#D3C7AD',assinaturas:'#A34617',variaveis:'#6B6751'};
 const PEOPLE=['Cristian','Pedro','Conjunto'];
 const MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const DEFAULT_VAR_ITEMS=[
@@ -326,8 +326,8 @@ function compute(n){
 }
 
 const THEME_VARS={
-  light:{'--bg':'#F1F4F9','--surface':'rgba(255,255,255,.86)','--surface-solid':'#FFFFFF','--surface-2':'#F5F7FC','--line':'rgba(78,92,117,.16)','--text':'#121726','--muted':'#677285','--accent':'#305BF3','--accent-soft':'rgba(48,91,243,.10)','--petrol-dark':'#1E3FA8','--neg':'#C45263','--pos':'#1E8E5A','--row-hover':'rgba(48,91,243,.035)','--hdr-bg':'rgba(241,244,249,.82)'},
-  dark:{'--bg':'#0B0C10','--surface':'rgba(20,24,35,.74)','--surface-solid':'#141823','--surface-2':'#1A202F','--line':'rgba(78,92,117,.28)','--text':'#EFF3FA','--muted':'#9C9C9C','--accent':'#305BF3','--accent-soft':'rgba(48,91,243,.18)','--petrol-dark':'#8CC5FF','--neg':'#D06978','--pos':'#4AD295','--row-hover':'rgba(111,186,252,.055)','--hdr-bg':'rgba(11,12,16,.78)'}
+  light:{'--bg':'#F4EFE6','--surface':'rgba(252,249,243,.84)','--surface-solid':'#FCF9F3','--surface-2':'#EFE9DC','--line':'rgba(26,37,61,.12)','--text':'#1A253D','--muted':'#5E677A','--accent':'#B57428','--accent-soft':'rgba(206,138,57,.13)','--petrol-dark':'#1A253D','--neg':'#A34617','--pos':'#5B5743','--row-hover':'rgba(206,138,57,.055)','--hdr-bg':'rgba(244,239,230,.85)'},
+  dark:{'--bg':'#121A2B','--surface':'rgba(26,37,61,.64)','--surface-solid':'#1A253D','--surface-2':'rgba(40,55,74,.56)','--line':'rgba(211,199,173,.12)','--text':'#F7F1E5','--muted':'rgba(211,199,173,.74)','--accent':'#CE8A39','--accent-soft':'rgba(206,138,57,.15)','--petrol-dark':'#FFEAC5','--neg':'#D46A3B','--pos':'#A29D7D','--row-hover':'rgba(211,199,173,.055)','--hdr-bg':'rgba(18,26,43,.82)'}
 };
 function applyTheme(t){
   const mode=t==='light'?'light':'dark';
@@ -335,12 +335,12 @@ function applyTheme(t){
   if(document.body)document.body.dataset.theme=mode;
   Object.entries(THEME_VARS[mode]).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   localStorage.setItem('pf-theme',mode);
-  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#0B0C10':'#F1F4F9');
+  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#121A2B':'#F4EFE6');
   const btn=document.getElementById('theme-btn');if(btn)btn.innerHTML=mode==='dark'?'<span class="ico">☀️</span><span class="lbl"> Claro</span>':'<span class="ico">🌙</span><span class="lbl"> Escuro</span>';
   if(window.Chart){
     Chart.defaults.font.family='"Plus Jakarta Sans",Inter,-apple-system,Segoe UI,sans-serif';
-    Chart.defaults.color=mode==='dark'?'#9C9C9C':'#677285';
-    Chart.defaults.borderColor=mode==='dark'?'rgba(78,92,117,.28)':'rgba(78,92,117,.14)';
+    Chart.defaults.color=mode==='dark'?'rgba(211,199,173,.78)':'#5E677A';
+    Chart.defaults.borderColor=mode==='dark'?'rgba(211,199,173,.12)':'rgba(26,37,61,.10)';
     Chart.defaults.plugins.legend.labels.usePointStyle=true;
     Chart.defaults.elements.bar.borderRadius=5;
   }
@@ -357,7 +357,7 @@ function captureFocus(m){
     pc&&a.dataset.pf?`.proj-card[data-proj-id="${pc.dataset.projId}"] [data-pf="${a.dataset.pf}"]`:
     br&&a.dataset.bf?`.bank-row[data-bi="${br.dataset.bi}"] [data-bf="${a.dataset.bf}"]`:
     a.id?`#${a.id}`:
-    ['s','fg','meta','res','cen','amort','fire','v','si','irpf','irpfSaldo','pixcfg'].map(k=>a.dataset[k]!=null?`[data-${k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())}="${CSS.escape(a.dataset[k])}"]`:null).find(Boolean);
+    ['s','fg','meta','res','cen','amort','amortLive','fire','v','si','irpf','irpfSaldo','pixcfg'].map(k=>a.dataset[k]!=null?`[data-${k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())}="${CSS.escape(a.dataset[k])}"]`:null).find(Boolean);
   if(!sel)return null;
   let ss=null,se=null;try{ss=a.selectionStart;se=a.selectionEnd}catch(e){}
   return {sel,ss,se};
@@ -436,9 +436,9 @@ function openGuideModal(){
     <div class="guide-sec">
       <h3>1. A Regra de Ouro (Rateio & Quem Pagou)</h3>
       <div class="guide-grid">
-        <div class="guide-card" style="border-top:3px solid #305BF3"><b>🔵 Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
-        <div class="guide-card" style="border-top:3px solid #D06978"><b>🩷 Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> entra 100% na conta do Pedro.</div>
-        <div class="guide-card" style="border-top:3px solid #4AD295"><b>🟢 Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas da casa divididos exatamente meio a meio.</div>
+        <div class="guide-card" style="border-top:3px solid #CE8A39"><b>🟡 Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
+        <div class="guide-card" style="border-top:3px solid #A34617"><b>🟠 Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> entra 100% na conta do Pedro.</div>
+        <div class="guide-card" style="border-top:3px solid #6B6751"><b>🫒 Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas da casa divididos exatamente meio a meio.</div>
       </div>
       <div class="guide-card" style="margin-top:8px">
         <b>💸 Como funcionam os descontos e itens no cartão (campo "Pago por"):</b>
@@ -941,8 +941,8 @@ function monthDetailBox(ym){
   };
   return `<div class="det-grid">
     ${box('Cristian','🔵 Individuais Cristian (100%)','var(--accent)',false)}
-    ${box('Pedro','🟠 Individuais Pedro (100%)','#d9480f',false)}
-    ${box('Conjunto','🟢 Conjuntas (Divididas 50/50)','#2b8a3e',true)}
+    ${box('Pedro','🟠 Individuais Pedro (100%)','var(--neg)',false)}
+    ${box('Conjunto','🟢 Conjuntas (Divididas 50/50)','var(--pos)',true)}
   </div>`;
 }
 
@@ -1201,8 +1201,8 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
   const wFor=(scope,q)=>scope==='Casal'?1:(q===scope?1:(q==='Conjunto'?0.5:0));
   const scopes=[
     {id:'Casal',tit:'👥 Casal (Total)',renda:recC+recP,gasto:totC+totP,col:'var(--accent)'},
-    {id:'Cristian',tit:'🔵 Cristian',renda:recC,gasto:totC,col:'#305BF3'},
-    {id:'Pedro',tit:'🟠 Pedro',renda:recP,gasto:totP,col:'#d9480f'}
+    {id:'Cristian',tit:'🔵 Cristian',renda:recC,gasto:totC,col:'#CE8A39'},
+    {id:'Pedro',tit:'🟠 Pedro',renda:recP,gasto:totP,col:'#D3C7AD'}
   ];
   const offVal=o=>frozen?(+o.valor||0):offV(o,ym);
   const cards=scopes.map(s=>{
@@ -1222,7 +1222,7 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
     else if(remVar<0)badge={cls:'due-over',txt:'Acima do orçamento'};
     else if(pctVar>pctTime+12)badge={cls:'due-soon',txt:'Ritmo acelerado'};
     const barW=Math.min(100,Math.max(0,pctRenda));
-    const barCol=pctRenda>100?'var(--neg)':pctRenda>pctTime+10?'#f08c00':s.col;
+    const barCol=pctRenda>100?'var(--neg)':pctRenda>pctTime+10?'var(--warn)':s.col;
     return `<div class="burn-box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <b style="font-size:13.5px">${s.tit}</b>
@@ -1574,15 +1574,15 @@ function rFluxo(){
 function drawFluxo(){
   const R=flow(),L=R.map(r=>lab(r.ym)),tip={plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}};
   charts.push(new Chart(document.getElementById('cf1'),{data:{labels:L,datasets:[
-    {type:'bar',stack:'i',label:'Renda Cristian',data:R.map(r=>r.inc.Cristian),backgroundColor:'#305BF3'},
-    {type:'bar',stack:'i',label:'Renda Pedro',data:R.map(r=>r.inc.Pedro),backgroundColor:'#f08c00'},
-    {type:'line',label:'Saídas (cartão + fora)',data:R.map(r=>r.cartao+r.fora),borderColor:'#D06978',pointRadius:0,tension:.2}]},
+    {type:'bar',stack:'i',label:'Renda Cristian',data:R.map(r=>r.inc.Cristian),backgroundColor:'#CE8A39'},
+    {type:'bar',stack:'i',label:'Renda Pedro',data:R.map(r=>r.inc.Pedro),backgroundColor:'#8A8568'},
+    {type:'line',label:'Saídas (cartão + fora)',data:R.map(r=>r.cartao+r.fora),borderColor:'#D46A3B',borderWidth:2.5,pointRadius:0,tension:.2}]},
     options:{scales:{x:{stacked:true},y:{stacked:true}},...tip}}));
   charts.push(new Chart(document.getElementById('cf2'),{type:'line',data:{labels:L,datasets:[
-    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#305BF3',pointRadius:0,tension:.2},
-    {label:'FGTS Cristian',data:R.map(r=>r.fg.Cristian),borderColor:'#9775fa',pointRadius:0,tension:.2},
-    {label:'FGTS Pedro',data:R.map(r=>r.fg.Pedro),borderColor:'#f08c00',pointRadius:0,tension:.2},
-    {label:'FGTS total',data:R.map(r=>r.fgT),borderColor:'#2b8a3e',borderDash:[5,4],pointRadius:0,tension:.2}]},options:tip}));
+    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#CE8A39',borderWidth:2.5,pointRadius:0,tension:.2},
+    {label:'FGTS Cristian',data:R.map(r=>r.fg.Cristian),borderColor:'#D3C7AD',pointRadius:0,tension:.2},
+    {label:'FGTS Pedro',data:R.map(r=>r.fg.Pedro),borderColor:'#A34617',pointRadius:0,tension:.2},
+    {label:'FGTS total',data:R.map(r=>r.fgT),borderColor:'#8A8568',borderDash:[5,4],pointRadius:0,tension:.2}]},options:tip}));
 }
 
 const xin=(l,x,f,t='number',w=96,st='0.01')=>`<td${t==='text'?' class="l"':''}><input ${t==='number'?`type="number" step="${st}"`:t==='month'?'type="month"':''} data-f="${f}" value="${x[f]??''}" style="width:${w}px"></td>`;
@@ -1599,7 +1599,7 @@ function rMetas(){
   <div class="panel"><h2>Metas de gasto por categoria (mensal)</h2>
   <div class="note">Compara o gasto do mês (cartão validado + fora do cartão) com o limite que você definir. Deixe em branco para não ter meta.</div>
   <div class="tw"><table><tr><th class="l">Categoria</th><th>Gasto no mês</th><th>Meta mensal</th><th>Uso</th><th class="l" style="width:220px"></th></tr>
-  ${cats.map(c=>{const m=M[c],p=m?sp[c]/m*100:0;return `<tr><td class="l">${esc(c)}</td><td>${num(sp[c]||0)}</td><td><input type="number" step="10" data-meta="${esc(c)}" value="${m||''}" placeholder="–"></td><td class="${p>100?'neg':''}">${m?Math.round(p)+'%':''}</td><td class="l">${m?`<div style="background:var(--line);border-radius:6px;height:8px"><div style="width:${Math.min(100,p)}%;height:8px;border-radius:6px;background:${p>100?'var(--neg)':p>80?'#f08c00':'var(--accent)'}"></div></div>`:''}</td></tr>`}).join('')}</table></div></div>`;
+  ${cats.map(c=>{const m=M[c],p=m?sp[c]/m*100:0;return `<tr><td class="l">${esc(c)}</td><td>${num(sp[c]||0)}</td><td><input type="number" step="10" data-meta="${esc(c)}" value="${m||''}" placeholder="–"></td><td class="${p>100?'neg':''}">${m?Math.round(p)+'%':''}</td><td class="l">${m?`<div style="background:var(--line);border-radius:6px;height:8px"><div style="width:${Math.min(100,p)}%;height:8px;border-radius:6px;background:${p>100?'var(--neg)':p>80?'var(--warn)':'var(--accent)'}"></div></div>`:''}</td></tr>`}).join('')}</table></div></div>`;
 }
 
 function plans(){
@@ -1656,13 +1656,14 @@ function rPlanos(){
 }
 function drawPlanos(){
   const R=plans(),c=document.getElementById('cp');if(!c)return;
+  const inkCol=(document.documentElement.dataset.theme==='light')?'#1A253D':'#F7F1E5';
   charts.push(new Chart(c,{type:'line',data:{labels:R.map(r=>lab(r.ym)),datasets:[
-    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#305BF3',pointRadius:0,tension:.2},
-    {label:'Reserva',data:R.map(r=>r.res),borderColor:'#f08c00',pointRadius:0,tension:.2},
-    {label:'Investimentos',data:R.map(r=>r.invT),borderColor:'#9775fa',pointRadius:0,tension:.2},
-    {label:'Projetos de Vida',data:R.map(r=>r.projT),borderColor:'#D06978',pointRadius:0,tension:.2},
-    {label:'FGTS',data:R.map(r=>r.fgT),borderColor:'#2b8a3e',pointRadius:0,tension:.2},
-    {label:'Patrimônio',data:R.map(r=>r.patr),borderColor:'#16181d',borderDash:[5,4],pointRadius:0,tension:.2}]},
+    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#CE8A39',borderWidth:2.2,pointRadius:0,tension:.2},
+    {label:'Reserva',data:R.map(r=>r.res),borderColor:'#D3C7AD',pointRadius:0,tension:.2},
+    {label:'Investimentos',data:R.map(r=>r.invT),borderColor:'#A29D7D',pointRadius:0,tension:.2},
+    {label:'Projetos de Vida',data:R.map(r=>r.projT),borderColor:'#D46A3B',pointRadius:0,tension:.2},
+    {label:'FGTS',data:R.map(r=>r.fgT),borderColor:'#6B6751',pointRadius:0,tension:.2},
+    {label:'Patrimônio',data:R.map(r=>r.patr),borderColor:inkCol,borderDash:[5,4],pointRadius:0,tension:.2}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 
@@ -1734,7 +1735,7 @@ function rProjetos(){
   </div>
   ${projs.length?`<div class="proj-grid">${sims.map(({p,s})=>{
     const md=metaDefs[p.tipo]||metaDefs.outro;
-    const barCol=p.tipo==='carro'?'#f08c00':p.tipo==='viagem'?'#9775fa':p.tipo==='outro'?'#2b8a3e':'#305BF3';
+    const barCol=p.tipo==='carro'?'#D46A3B':p.tipo==='viagem'?'#D3C7AD':p.tipo==='outro'?'#8A8568':'#CE8A39';
     const etaTxt=p.meta<=0?'Defina um valor de meta/entrada para calcular o prazo.':
       s.etaMonths===0?'<b class="pos">✅ Meta já atingida hoje com saldo + FGTS!</b>':
       s.etaYm?`🎯 Previsão de atingir 100%: <b>${lab(s.etaYm)}</b> (${s.etaMonths} mês${s.etaMonths>1?'es':''})`:
@@ -1887,14 +1888,38 @@ function rAmort(){
   const a=S.extras.amort||{};
   const loans=S.off.filter(o=>o.kind!=='receita'&&((o.np||0)>1||o.contrato||/carro|veic|imovel|apart|casa|financ|emprest|consorc|moto/i.test((o.nome||'')+' '+(o.cat||''))));
   const linkedLoan=a.offId?S.off.find(o=>String(o.id)===String(a.offId)):null;
+  const stL=linkedLoan?loanStats(linkedLoan,S.settings.base):null;
   const isVeh=isVehicleLoan(linkedLoan,a.nome);
   const simTipo=a.simTipo==='valor'?'valor':'parcelas';
   const ps=amortParcSim(a,linkedLoan);
   const sim=simTipo==='parcelas'?amortSim({...a,aporteExtra:ps.custoHoje,modo:'prazo'}):amortSim(a);
   const fgtsTot=(S.settings.fgts?.Cristian?.ini||0)+(S.settings.fgts?.Pedro?.ini||0);
   const isConj=!linkedLoan||linkedLoan.quem==='Conjunto';
-  const quickCounts=[1,2,3,6,12].filter(n=>n<ps.rem);
+  const heroPct=stL?stL.pct:Math.min(100,Math.round((ps.qtd/Math.max(1,ps.rem))*100));
+  const simPctAfter=stL?Math.min(100,Math.round(((stL.pagas+(simTipo==='parcelas'?ps.qtd:sim.mesesEcon))/Math.max(1,stL.total))*100)):Math.min(100,Math.round(((simTipo==='parcelas'?ps.qtd:sim.mesesEcon)/Math.max(1,ps.rem))*100));
+  const sliderMaxVal=Math.max(1000,Math.ceil((sim.saldo||50000)/500)*500);
+  const extraClamped=Math.min(sliderMaxVal,Math.max(0,+a.aporteExtra||0));
   return `${cenNav()}
+  <div class="amort-hero">
+    <div class="amort-hero-grid">
+      <div>
+        <small>Saldo Devedor Atual (Valor Presente) · ${esc(a.nome||'Financiamento')}</small>
+        <div class="ah-big">${brl(sim.saldo)}</div>
+        <div class="ah-sub">${stL?`${stL.pagas}/${stL.total} pagas · faltam ${stL.faltam}x · quita em ${lab(stL.endYm)}`:`${ps.rem} parcelas restantes · quita em ${lab(ps.fimOrig)}`}${a.jurosMes?` · ${(+a.jurosMes).toFixed(2).replace('.',',')}% a.m.`:''}</div>
+      </div>
+      <div>
+        <small>Progresso da Quitação</small>
+        <div class="ah-val">${heroPct}%${simPctAfter>heroPct?` <span style="color:#CE8A39;font-size:15px">→ ${simPctAfter}%</span>`:''}</div>
+        <div class="proj-prog" style="margin:6px 0 4px;background:rgba(211,199,173,.16)"><div class="proj-bar" style="width:${simPctAfter}%"></div></div>
+        <div class="ah-sub">${simPctAfter>heroPct?'Com esta simulação':'Progresso atual do contrato'}</div>
+      </div>
+      <div>
+        <small>Próxima Parcela</small>
+        <div class="ah-val">${brl(sim.pmtEff)}</div>
+        <div class="ah-sub">${isConj?`50/50: ${brl(sim.pmtEff/2)} cada`:'100% individual'}${linkedLoan?.venc?` · venc. dia ${linkedLoan.venc}`:''}</div>
+      </div>
+    </div>
+  </div>
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
       <div>
@@ -1934,51 +1959,106 @@ function rAmort(){
             <option value="parcela" ${a.modo==='parcela'?'selected':''}>Reduzir valor da parcela (manter prazo)</option>
           </select></label>`}
     </div>
-    ${simTipo==='parcelas'?`<div class="bar" style="margin:8px 0 0">
-      <span class="note" style="margin:0">Atalhos rápidos:</span>
-      ${quickCounts.map(n=>`<button type="button" class="b ${ps.qtd===n?'':'g'}" data-act="amort-qtd" data-qtd="${n}" style="padding:4px 10px;font-size:12px">${n} ${n===1?'parcela':'parcelas'}</button>`).join('')}
-      <button type="button" class="b ${ps.qtd===ps.rem?'':'g'}" data-act="amort-qtd" data-qtd="${ps.rem}" style="padding:4px 10px;font-size:12px">Quitar tudo (${ps.rem}x)</button>
-    </div>`:''}
+    ${simTipo==='parcelas'?`<div class="slider-box">
+      <div class="slider-hdr">
+        <span class="note" style="margin:0">Arraste para simular o adiantamento em tempo real</span>
+        <b id="amort-slider-lbl">${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'} · Pagar hoje ${brl(ps.custoHoje)} <span class="pos">(−${brl(ps.descontoTotal)})</span></b>
+      </div>
+      <input type="range" class="lux-slider" min="1" max="${ps.rem}" step="1" value="${ps.qtd}" data-amort-live="qtdParc" aria-label="Quantas parcelas adiantar">
+      <div class="slider-marks"><span>1 parcela</span><span>${Math.max(1,Math.round(ps.rem/2))} parcelas</span><span>Quitar tudo (${ps.rem}x)</span></div>
+      <div class="bar" style="margin:10px 0 0">
+        <button type="button" class="b g" data-act="amort-add-qtd" data-delta="1" style="padding:4px 10px;font-size:12px">+ 1 Parcela</button>
+        <button type="button" class="b g" data-act="amort-add-qtd" data-delta="3" style="padding:4px 10px;font-size:12px">+ 3 Parcelas</button>
+        <button type="button" class="b g" data-act="amort-add-qtd" data-delta="6" style="padding:4px 10px;font-size:12px">+ 6 Parcelas</button>
+        <button type="button" class="b ${ps.qtd===ps.rem?'':'g'}" data-act="amort-qtd" data-qtd="${ps.rem}" style="padding:4px 10px;font-size:12px">Quitar tudo (${ps.rem}x)</button>
+        ${ps.qtd>1?`<button type="button" class="b g" data-act="amort-qtd" data-qtd="1" style="padding:4px 10px;font-size:12px">Resetar (1)</button>`:''}
+      </div>
+    </div>`:`<div class="slider-box">
+      <div class="slider-hdr">
+        <span class="note" style="margin:0">Arraste para simular o valor do aporte extra em tempo real</span>
+        <b id="amort-slider-lbl">Aporte ${brl(sim.extra)} · Economia <span class="pos">${brl(sim.jurosEcon)}</span></b>
+      </div>
+      <input type="range" class="lux-slider" min="0" max="${sliderMaxVal}" step="500" value="${extraClamped}" data-amort-live="aporteExtra" aria-label="Valor do aporte extra">
+      <div class="slider-marks"><span>R$ 0</span><span>${brl(Math.round(sliderMaxVal/2))}</span><span>Quitar (${brl(sliderMaxVal)})</span></div>
+      <div class="bar" style="margin:10px 0 0">
+        <button type="button" class="b g" data-act="amort-add-val" data-delta="1000" style="padding:4px 10px;font-size:12px">+ R$ 1.000</button>
+        <button type="button" class="b g" data-act="amort-add-val" data-delta="5000" style="padding:4px 10px;font-size:12px">+ R$ 5.000</button>
+        <button type="button" class="b g" data-act="amort-add-val" data-delta="10000" style="padding:4px 10px;font-size:12px">+ R$ 10.000</button>
+        <button type="button" class="b g" data-act="amort-set-val" data-val="${Math.round(sim.saldo)}" style="padding:4px 10px;font-size:12px">Quitar saldo</button>
+        ${sim.extra>0?`<button type="button" class="b g" data-act="amort-set-val" data-val="0" style="padding:4px 10px;font-size:12px">Zerar</button>`:''}
+      </div>
+    </div>`}
     ${sim.pmtInvalid?`<div class="warn" style="margin:6px 0 0">A parcela informada era menor ou igual aos juros mensais; ajustamos automaticamente para a parcela Price mínima (${brl(sim.pmtEff)}).</div>`:''}
   </div>
-  ${simTipo==='parcelas'?`
-  <div class="cards">
-    <div class="card"><small>Valor para pagar hoje (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</small><b>${brl(ps.custoHoje)}</b><small class="sub">${isConj?`50/50: <b>${brl(ps.custoHoje/2)}</b> de cada um`:'100% individual'}${ps.restituicaoSeguro>0?` · Líquido c/ seguro: <b class="pos">~${brl(ps.custoLiquido)}</b>`:''}</small></div>
-    <div class="card c-pos"><small>Desconto / Economia em juros</small><b class="pos">${brl(ps.descontoTotal)} (${ps.descontoPct}% off)</b><small class="sub">Valor nominal: ${brl(ps.nominal)} → Hoje: ${brl(ps.custoHoje)}</small></div>
-    <div class="card c-pos"><small>Novo prazo após adiantamento</small><b>${ps.isQuitacaoTotal?'Quitado hoje! 🎉':`${ps.restamApos} parcela(s)`}</b><small class="sub">${ps.isQuitacaoTotal?`Elimina todas as ${ps.rem} parcelas restantes`:`De ${ps.rem}x (${lab(ps.fimOrig)}) → ${ps.restamApos}x (${lab(ps.novoFimYm)})`}</small></div>
-    <div class="card">${ps.restituicaoSeguro>0
-      ?`<small>Restituição est. Seguro Prestamista</small><b class="pos">~${brl(ps.restituicaoSeguro)}</b><small class="sub">Proporcional às ${ps.rem} parcelas restantes na quitação total</small>`
-      :`<small>Retorno sobre o valor aplicado</small><b>${ps.custoHoje>0?Math.round((ps.descontoTotal/ps.custoHoje)*100)+'%':'–'}</b><small class="sub">Economia de juros garantida por real pago hoje</small>`}</div>
-  </div>
-  <div class="panel">
-    <h2>📋 Parcelas selecionadas para adiantamento (${ps.ordem==='ultimas'?'da última para a primeira':'das próximas em diante'})</h2>
-    <div class="tw" style="max-height:360px"><table>
-      <tr><th class="l">Parcela</th><th class="l">Vencimento</th><th>Valor original</th><th>Desconto de juros</th><th>Valor hoje</th>${isConj?'<th>Cada um (50%)</th>':''}</tr>
-      ${ps.rows.map(r=>`<tr>
-        <td class="l"><b>${r.numParc}ª parcela</b></td>
-        <td class="l">${lab(r.ymParc)} <small class="note">(${r.dist}m)</small></td>
-        <td>${brl(r.original)}</td>
-        <td class="pos">−${brl(r.desc)} <small>(${r.descPct}%)</small></td>
-        <td><b>${brl(r.vp)}</b></td>
-        ${isConj?`<td class="col-j">${brl(r.vp/2)}</td>`:''}
-      </tr>`).join('')}
-      <tr class="tot">
-        <td class="l">TOTAL (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</td>
-        <td></td>
-        <td>${brl(ps.nominal)}</td>
-        <td class="pos">−${brl(ps.descontoTotal)} (${ps.descontoPct}%)</td>
-        <td>${brl(ps.custoHoje)}</td>
-        ${isConj?`<td>${brl(ps.custoHoje/2)}</td>`:''}
-      </tr>
-    </table></div>
-  </div>`:`
-  <div class="cards">
+  <div id="amort-results">${rAmortResults(simTipo,sim,ps,isConj)}</div>
+  <div class="panel"><h2>Evolução do saldo devedor: Original × Amortizado</h2><canvas id="c-amort" height="105"></canvas></div>`;
+}
+function rAmortResults(simTipo,sim,ps,isConj){
+  if(simTipo==='parcelas'){
+    return `<div class="cards">
+      <div class="card"><small>Valor para pagar hoje (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</small><b>${brl(ps.custoHoje)}</b><small class="sub">${isConj?`50/50: <b>${brl(ps.custoHoje/2)}</b> de cada um`:'100% individual'}${ps.restituicaoSeguro>0?` · Líquido c/ seguro: <b class="pos">~${brl(ps.custoLiquido)}</b>`:''}</small></div>
+      <div class="card c-pos"><small>Desconto / Economia em juros</small><b class="pos">${brl(ps.descontoTotal)} (${ps.descontoPct}% off)</b><small class="sub">Valor nominal: ${brl(ps.nominal)} → Hoje: ${brl(ps.custoHoje)}</small></div>
+      <div class="card c-pos"><small>Novo prazo após adiantamento</small><b>${ps.isQuitacaoTotal?'Quitado hoje! 🎉':`${ps.restamApos} parcela(s)`}</b><small class="sub">${ps.isQuitacaoTotal?`Elimina todas as ${ps.rem} parcelas restantes`:`De ${ps.rem}x (${lab(ps.fimOrig)}) → ${ps.restamApos}x (${lab(ps.novoFimYm)})`}</small></div>
+      <div class="card">${ps.restituicaoSeguro>0
+        ?`<small>Restituição est. Seguro Prestamista</small><b class="pos">~${brl(ps.restituicaoSeguro)}</b><small class="sub">Proporcional às ${ps.rem} parcelas restantes na quitação total</small>`
+        :`<small>Retorno sobre o valor aplicado</small><b>${ps.custoHoje>0?Math.round((ps.descontoTotal/ps.custoHoje)*100)+'%':'–'}</b><small class="sub">Economia de juros garantida por real pago hoje</small>`}</div>
+    </div>
+    <div class="panel">
+      <h2>📋 Parcelas selecionadas para adiantamento (${ps.ordem==='ultimas'?'da última para a primeira':'das próximas em diante'})</h2>
+      <div class="tw" style="max-height:360px"><table>
+        <tr><th class="l">Parcela</th><th class="l">Vencimento</th><th>Valor original</th><th>Desconto de juros</th><th>Valor hoje</th>${isConj?'<th>Cada um (50%)</th>':''}</tr>
+        ${ps.rows.map(r=>`<tr>
+          <td class="l"><b>${r.numParc}ª parcela</b></td>
+          <td class="l">${lab(r.ymParc)} <small class="note">(${r.dist}m)</small></td>
+          <td>${brl(r.original)}</td>
+          <td class="pos">−${brl(r.desc)} <small>(${r.descPct}%)</small></td>
+          <td><b>${brl(r.vp)}</b></td>
+          ${isConj?`<td class="col-j">${brl(r.vp/2)}</td>`:''}
+        </tr>`).join('')}
+        <tr class="tot">
+          <td class="l">TOTAL (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</td>
+          <td></td>
+          <td>${brl(ps.nominal)}</td>
+          <td class="pos">−${brl(ps.descontoTotal)} (${ps.descontoPct}%)</td>
+          <td>${brl(ps.custoHoje)}</td>
+          ${isConj?`<td>${brl(ps.custoHoje/2)}</td>`:''}
+        </tr>
+      </table></div>
+    </div>`;
+  }
+  return `<div class="cards">
     <div class="card c-pos"><small>Economia total em juros</small><b class="pos">${brl(sim.jurosEcon)}</b><small class="sub">Juros originais: ${brl(sim.orig.jurosTotal)} → Novo: ${brl(sim.novo.jurosTotal)}</small></div>
     <div class="card c-pos"><small>${sim.modo==='prazo'?'Prazo antecipado':'Alívio na parcela mensal'}</small><b>${sim.modo==='prazo'?(sim.novo.meses===0?'Quitação imediata!':`${sim.mesesEcon} mês(es) a menos`):`${brl(sim.pmtEcon)}/mês`}</b><small class="sub">${sim.modo==='prazo'?`De ${sim.orig.meses}x (${lab(sim.fimOrig)}) → ${sim.novo.meses}x (${lab(sim.fimNovo)})`:`Nova parcela: ${brl(sim.pmtNew)}/mês`}</small></div>
     <div class="card"><small>Saldo devedor pós-amortização</small><b>${brl(Math.max(0,sim.saldo-sim.extra))}</b><small class="sub">Aporte aplicado: ${brl(sim.extra)}</small></div>
     <div class="card"><small>Retorno total do aporte</small><b>${sim.extra>0?Math.round((sim.jurosEcon/sim.extra)*100)+'%':'–'}</b><small class="sub">Economia de juros sobre valor amortizado</small></div>
-  </div>`}
-  <div class="panel"><h2>Evolução do saldo devedor: Original × Amortizado</h2><canvas id="c-amort" height="105"></canvas></div>`;
+  </div>`;
+}
+function syncAmortLive(field,val){
+  const a=S.extras.amort=S.extras.amort||{};
+  a[field]=+val||0;
+  const linkedLoan=a.offId?S.off.find(o=>String(o.id)===String(a.offId)):null;
+  const simTipo=a.simTipo==='valor'?'valor':'parcelas';
+  const sim=amortSim(a),ps=amortParcSim(a,linkedLoan);
+  const isConj=!linkedLoan||linkedLoan.quem==='Conjunto';
+  const inp=document.querySelector(`[data-amort="${field}"]`);
+  if(inp)inp.value=a[field];
+  const lbl=document.getElementById('amort-slider-lbl');
+  if(lbl)lbl.innerHTML=simTipo==='parcelas'
+    ?`${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'} · Pagar hoje ${brl(ps.custoHoje)} <span class="pos">(−${brl(ps.descontoTotal)})</span>`
+    :`Aporte ${brl(sim.extra)} · Economia <span class="pos">${brl(sim.jurosEcon)}</span>`;
+  const res=document.getElementById('amort-results');
+  if(res)res.innerHTML=rAmortResults(simTipo,sim,ps,isConj);
+  const c=document.getElementById('c-amort');
+  const ch=c&&charts.find(x=>x&&x.canvas===c);
+  if(ch){
+    const chSim=simTipo==='valor'?sim:amortSim({...a,aporteExtra:ps.custoHoje,modo:'prazo'});
+    const maxM=Math.max(chSim.orig.path.length,chSim.novo.path.length);
+    const pad=arr=>Array.from({length:maxM},(_,i)=>arr[i]!=null?arr[i]:0);
+    ch.data.labels=Array.from({length:maxM},(_,i)=>i===0?'Hoje':lab(addM(S.settings.base,i-1)));
+    ch.data.datasets[0].data=pad(chSim.orig.path);
+    ch.data.datasets[1].data=pad(chSim.novo.path);
+    ch.update('none');
+  }
 }
 function drawAmort(){
   const a=S.extras.amort||{};
@@ -1989,8 +2069,8 @@ function drawAmort(){
   const L=Array.from({length:maxM},(_,i)=>i===0?'Hoje':lab(addM(S.settings.base,i-1)));
   const pad=arr=>Array.from({length:maxM},(_,i)=>arr[i]!=null?arr[i]:0);
   charts.push(new Chart(c,{type:'line',data:{labels:L,datasets:[
-    {label:'Sem amortizar (Original)',data:pad(sim.orig.path),borderColor:'#80868f',pointRadius:0,tension:.15},
-    {label:'Com adiantamento / amortização',data:pad(sim.novo.path),borderColor:'#4AD295',borderWidth:3,pointRadius:0,tension:.15}]},
+    {label:'Sem amortizar (Original)',data:pad(sim.orig.path),borderColor:'rgba(211,199,173,0.55)',borderDash:[5,4],pointRadius:0,tension:.18},
+    {label:'Com adiantamento / amortização',data:pad(sim.novo.path),borderColor:'#CE8A39',backgroundColor:'rgba(206,138,57,0.12)',fill:true,borderWidth:3,pointRadius:0,tension:.18}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 function fireDefaults(){
@@ -2065,8 +2145,8 @@ function drawFire(){
   const sim=fireSim(S.extras.fire||{}),c=document.getElementById('c-fire');if(!c)return;
   const baseYr=+S.settings.base.slice(0,4);
   charts.push(new Chart(c,{type:'line',data:{labels:sim.pts.map(p=>String(baseYr+p.yr)),datasets:[
-    {label:'Patrimônio Projetado (R$ real)',data:sim.pts.map(p=>+p.patr.toFixed(0)),borderColor:'#305BF3',backgroundColor:'rgba(14,107,124,.12)',fill:true,borderWidth:3,pointRadius:2,tension:.2},
-    {label:'Meta FIRE',data:sim.pts.map(()=>+sim.target.toFixed(0)),borderColor:'#2b8a3e',borderDash:[6,4],pointRadius:0}]},
+    {label:'Patrimônio Projetado (R$ real)',data:sim.pts.map(p=>+p.patr.toFixed(0)),borderColor:'#CE8A39',backgroundColor:'rgba(206,138,57,0.12)',fill:true,borderWidth:3,pointRadius:2,tension:.2},
+    {label:'Meta FIRE',data:sim.pts.map(()=>+sim.target.toFixed(0)),borderColor:'#8A8568',borderDash:[6,4],pointRadius:0}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 function rCen(){
@@ -2094,8 +2174,8 @@ function drawCen(){
   if(cenMode==='fire'){drawFire();return}
   const B=flow(),Sc=scenario(),c=document.getElementById('cc');if(!c)return;
   charts.push(new Chart(c,{type:'line',data:{labels:B.map(r=>lab(r.ym)),datasets:[
-    {label:'Base',data:B.map(r=>r.saldo),borderColor:'#80868f',pointRadius:0,tension:.2},
-    {label:'Cenário',data:Sc.map(r=>r.saldo),borderColor:'#305BF3',borderWidth:3,pointRadius:0,tension:.2}]},
+    {label:'Base',data:B.map(r=>r.saldo),borderColor:'rgba(211,199,173,0.58)',borderDash:[5,4],pointRadius:0,tension:.2},
+    {label:'Cenário',data:Sc.map(r=>r.saldo),borderColor:'#CE8A39',borderWidth:3,pointRadius:0,tension:.2}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 
@@ -2428,7 +2508,7 @@ function activeLoans(refYm=S.settings.base){
 }
 function rFora(){
   const ref=F.om||S.settings.base,Ms=allMonths(),items=S.off;
-  const st=o=>o.inicio>ref?['futuro','#e3f1f3','#305BF3']:(o.fim&&o.fim<ref?['encerrado','#f1f3f5','#80868f']:['ativo','#e3f4e8','#2b8a3e']);
+  const st=o=>o.inicio>ref?['futuro','rgba(206,138,57,0.16)','var(--accent)']:(o.fim&&o.fim<ref?['encerrado','rgba(211,199,173,0.12)','var(--muted)']:['ativo','rgba(107,103,81,0.22)','var(--pos)']);
   const act=o=>offActive(o,ref);
   const counts=o=>offCounts(o,ref);
   const rec=items.filter(o=>o.kind==='receita'),des=items.filter(o=>o.kind!=='receita');
@@ -2802,7 +2882,7 @@ function rIrpf(){
       <td class="l">${fmtDateBR(i.data)}</td>
       <td class="l"><b>${esc(i.desc.slice(0,42))}</b></td>
       <td class="l"><span class="pill-orig">${esc(i.orig)}</span></td>
-      <td class="l"><span class="tag" style="background:${i.nat==='farmacia'?'#f1f3f5':i.nat==='saude'?'#e3f4e8':'#e3f1f3'};color:${i.nat==='farmacia'?'#495057':i.nat==='saude'?'#1e6b2e':'#305BF3'}">${natLab[i.nat]}</span></td>
+      <td class="l"><span class="tag" style="background:${i.nat==='farmacia'?'rgba(211,199,173,0.12)':i.nat==='saude'?'rgba(107,103,81,0.22)':'rgba(206,138,57,0.16)'};color:${i.nat==='farmacia'?'var(--muted)':i.nat==='saude'?'var(--pos)':'var(--accent)'}">${natLab[i.nat]}</span></td>
       <td class="l"><span class="tag t-${i.quemOrig}">${i.quemOrig}</span></td>
       <td><b>${num(i.valor)}</b></td>
       <td class="l"><select data-irpf-benef="${esc(i.keyId)}">
@@ -2873,7 +2953,7 @@ function rIrpf(){
         <button class="b no-print" id="btn-copy-irpf" data-act="copy-irpf">📋 Copiar texto</button>
       </div>
       <div class="note" style="margin-bottom:8px">Ficha: <b>${ir.modo==='doacao'?'Rendimentos Isentos → Código 14 (Doações)':'Rendimentos Isentos / Info. Complementares'}</b></div>
-      ${data.tot.pixVal===0&&data.tot.pedroCalc>0?`<div class="note" style="color:#b4440c;margin-bottom:8px">ℹ️ Sem Pix registrado em ${yr}; usando ${ir.useCalcIfNoPix!==false?'o rateio calculado':'R$ 0,00'}.</div>`:''}
+      ${data.tot.pixVal===0&&data.tot.pedroCalc>0?`<div class="note" style="color:var(--warn);margin-bottom:8px">ℹ️ Sem Pix registrado em ${yr}; usando ${ir.useCalcIfNoPix!==false?'o rateio calculado':'R$ 0,00'}.</div>`:''}
       <textarea id="irpf-txt" class="irpf-copy" readonly style="min-height:140px">${esc(txt)}</textarea>
     </div>
   </div>
@@ -2936,7 +3016,7 @@ function rIrpf(){
     </div>
     <div class="cards">
       <div class="card"><small>🔵 Dedutível — CPF Cristian</small><b>${brl(ded.cTot)}</b><small class="sub">Saúde: ${brl(ded.cSaude)} · Educação: ${brl(ded.cEdu)}</small></div>
-      <div class="card" style="border-top-color:#d9480f"><small>🟠 Dedutível — CPF Pedro</small><b>${brl(ded.pTot)}</b><small class="sub">Saúde: ${brl(ded.pSaude)} · Educação: ${brl(ded.pEdu)}</small></div>
+      <div class="card" style="border-top-color:var(--neg)"><small>🟠 Dedutível — CPF Pedro</small><b>${brl(ded.pTot)}</b><small class="sub">Saúde: ${brl(ded.pSaude)} · Educação: ${brl(ded.pEdu)}</small></div>
       <div class="card ${ded.pendCount?'c-warn':'c-pos'}"><small>🟢 Conjunto pendente de CPF</small><b>${brl(ded.pend)}</b><small class="sub">${ded.pendCount} item(ns) para escolher CPF da NF</small></div>
       <div class="card"><small>💊 Farmácia / Não dedutível</small><b>${brl(ded.naoDed)}</b><small class="sub">Listados para controle, fora da dedução</small></div>
     </div>
@@ -3157,6 +3237,10 @@ function bind(m){
     const f=el.dataset.amort;S.extras.amort=S.extras.amort||{};
     S.extras.amort[f]=el.type==='number'?(+el.value||0):el.value;saveRender();
   }));
+  m.querySelectorAll('[data-amort-live]').forEach(el=>{
+    el.addEventListener('input',()=>syncAmortLive(el.dataset.amortLive,el.value));
+    el.addEventListener('change',()=>saveRender());
+  });
   const aos=m.querySelector('#amort-off-sel');
   if(aos)aos.addEventListener('change',()=>{
     S.extras.amort=S.extras.amort||{};S.extras.amort.offId=aos.value;
@@ -3258,6 +3342,22 @@ function act(el){
   if(a==='amort-use-fgts'){S.extras.amort=S.extras.amort||{};S.extras.amort.aporteExtra=+el.dataset.val||0;save();render();return}
   if(a==='amort-tipo'){S.extras.amort=S.extras.amort||{};S.extras.amort.simTipo=el.dataset.tipo==='valor'?'valor':'parcelas';save();render();return}
   if(a==='amort-qtd'){S.extras.amort=S.extras.amort||{};S.extras.amort.qtdParc=Math.max(1,+el.dataset.qtd||1);save();render();return}
+  if(a==='amort-add-qtd'){
+    S.extras.amort=S.extras.amort||{};
+    const maxM=Math.max(1,Math.round(+S.extras.amort.meses||1));
+    S.extras.amort.qtdParc=Math.min(maxM,Math.max(1,(+S.extras.amort.qtdParc||1)+(+el.dataset.delta||1)));
+    save();render();return;
+  }
+  if(a==='amort-add-val'){
+    S.extras.amort=S.extras.amort||{};
+    S.extras.amort.aporteExtra=Math.max(0,(+S.extras.amort.aporteExtra||0)+(+el.dataset.delta||0));
+    save();render();return;
+  }
+  if(a==='amort-set-val'){
+    S.extras.amort=S.extras.amort||{};
+    S.extras.amort.aporteExtra=Math.max(0,+el.dataset.val||0);
+    save();render();return;
+  }
   if(a==='fire-fill'){
     const def=fireDefaults();S.extras.fire=S.extras.fire||{};
     S.extras.fire.gastoMensal=def.custoVida;
@@ -4056,8 +4156,8 @@ function drawInfl(){
   if(!inflCompYr||!yrs.includes(inflCompYr))inflCompYr=yrs.includes(curY)?curY:(yrs[yrs.length-1]||curY);
   const d=calcPersonalInflation(inflBaseYr,inflCompYr),top=d.rows.slice(0,10);
   charts.push(new Chart(c,{type:'bar',data:{labels:top.map(r=>r.cat),datasets:[
-    {label:`Média/mês ${inflBaseYr}`,data:top.map(r=>+r.avgA.toFixed(2)),backgroundColor:'#80868f'},
-    {label:`Média/mês ${inflCompYr}`,data:top.map(r=>+r.avgB.toFixed(2)),backgroundColor:'#305BF3'}]},
+    {label:`Média/mês ${inflBaseYr}`,data:top.map(r=>+r.avgA.toFixed(2)),backgroundColor:'rgba(211,199,173,0.42)'},
+    {label:`Média/mês ${inflCompYr}`,data:top.map(r=>+r.avgB.toFixed(2)),backgroundColor:'#CE8A39'}]},
     options:{plugins:{tooltip:{callbacks:{label:x=>x.dataset.label+': '+brl(x.parsed.y)}}}}}));
 }
 function rAuditoria(){
@@ -4110,7 +4210,7 @@ function rHist(){
 function drawHist(){
   if(histMode==='inflacao'){drawInfl();return}
   if(histMode==='auditoria')return;
-  const fats=histFats(),col={Cristian:'#305BF3',Pedro:'#c55a11',Conjunto:'#548235'};
+  const fats=histFats(),col={Cristian:'#CE8A39',Pedro:'#A34617',Conjunto:'#6B6751'};
   charts.push(new Chart(document.getElementById('c3'),{type:'bar',data:{labels:fats.map(lab),datasets:PEOPLE.map(q=>({label:q,data:fats.map(f=>histSplit(f)[q]),backgroundColor:col[q]}))},
     options:{scales:{x:{stacked:true},y:{stacked:true}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }

@@ -159,7 +159,7 @@ function test(name, fn) {
   }
 }
 
-console.log('\n=== Suite de Testes — Planejamento Financeiro (v20) ===\n');
+console.log('\n=== Suite de Testes — Planejamento Financeiro (v26) ===\n');
 
 // ---------------------------------------------------------------------------
 // 1. Parser de faturas (.xlsx), créditos negativos e cartão encerrado
@@ -913,6 +913,63 @@ test('16. Receita no último dia do mês anterior (salário do Pedro para pagar 
   assert.equal(res.fev27_util, 'Últ. útil ant. (29/01)');
   assert.ok(res.sortP < res.sortC, 'salário do Pedro (30/11) deve ordenar antes do 5º dia útil do Cristian (07/12)');
   assert.ok(res.htmlMes.includes('Últ. dia ant. (30/11)'), 'Resumo do Mês exibe 30/11 para o salário do Pedro em dez/26');
+});
+
+test('17. Design System Quiet Luxury (Warm Dark Mode) + Hero Card e Sliders em tempo real na Amortização', () => {
+  const { ctx } = createAppContext();
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const screenCss = cssSrc.split('@media print')[0];
+  assert.ok(screenCss.includes('#121A2B'), 'background principal Oxford derivado #121A2B');
+  assert.ok(screenCss.includes('#CE8A39'), 'destaque primário Bronze #CE8A39');
+  assert.ok(screenCss.includes('#F7F1E5'), 'texto principal off-white quente #F7F1E5');
+  assert.ok(screenCss.includes('#D3C7AD'), 'texto secundário Areia #D3C7AD');
+  assert.ok(screenCss.includes('backdrop-filter:blur(12px)'), 'glassmorphism sutil nos cards');
+  assert.ok(screenCss.includes('tabular-nums'), 'alinhamento tabular-nums global');
+  assert.ok(!/#000000|#ffffff/i.test(screenCss), 'sem preto puro (#000000) ou branco puro (#FFFFFF) na UI de tela');
+
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [],
+      tx: [],
+      off: [
+        { id: 901, nome: 'Financiamento Nissan Kicks', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2378.59, venc: 26, inicio: '2026-01', fim: '2029-12', np: 48, cat: 'Transporte', freq: 'mensal',
+          contrato: { taxaMensal: 1.59, valorFinanciado: 79066.01, seguroPrestamista: { premioTotal: 4728.05, restituicaoQuitacaoAntecipada: true } } }
+      ],
+      paid: {},
+      settings: { base: '2026-12', horizon: 12 },
+      extras: { amort: { offId: '901', simTipo: 'parcelas', qtdParc: 1, ordemParc: 'ultimas', saldo: 67638, pmt: 2378.59, meses: 37, jurosMes: 1.59, aporteExtra: 0, modo: 'prazo' } }
+    });
+    tab = 'cen';
+    cenMode = 'amort';
+    render();
+    const htmlParc = document.getElementById('main').innerHTML;
+    act({ dataset: { act: 'amort-add-qtd', delta: '3' }, closest: () => null });
+    const qtdAfterAdd = S.extras.amort.qtdParc;
+    syncAmortLive('qtdParc', 6);
+    const qtdAfterLive = S.extras.amort.qtdParc;
+    act({ dataset: { act: 'amort-tipo', tipo: 'valor' }, closest: () => null });
+    const htmlVal = document.getElementById('main').innerHTML;
+    act({ dataset: { act: 'amort-add-val', delta: '1000' }, closest: () => null });
+    const extraAfterAdd = S.extras.amort.aporteExtra;
+    ({
+      darkTheme: THEME_VARS.dark,
+      htmlParc,
+      htmlVal,
+      qtdAfterAdd,
+      qtdAfterLive,
+      extraAfterAdd
+    })
+  `, ctx);
+
+  assert.equal(res.darkTheme['--bg'], '#121A2B');
+  assert.equal(res.darkTheme['--accent'], '#CE8A39');
+  assert.equal(res.darkTheme['--text'], '#F7F1E5');
+  assert.ok(res.htmlParc.includes('amort-hero') && res.htmlParc.includes('Saldo Devedor Atual') && res.htmlParc.includes('Progresso da Quitação') && res.htmlParc.includes('Próxima Parcela'), 'Hero Card da amortização exibido');
+  assert.ok(res.htmlParc.includes('lux-slider') && res.htmlParc.includes('+ 1 Parcela') && res.htmlParc.includes('+ 3 Parcelas'), 'slider Bronze e atalhos de parcelas presentes');
+  assert.equal(res.qtdAfterAdd, 4, '+ 3 Parcelas incrementa de 1 para 4');
+  assert.equal(res.qtdAfterLive, 6, 'syncAmortLive atualiza qtdParc em tempo real');
+  assert.ok(res.htmlVal.includes('lux-slider') && res.htmlVal.includes('+ R$ 1.000') && res.htmlVal.includes('+ R$ 5.000'), 'slider e atalhos de valor presentes no modo valor');
+  assert.equal(res.extraAfterAdd, 1000, '+ R$ 1.000 incrementa o aporte extra');
 });
 
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
