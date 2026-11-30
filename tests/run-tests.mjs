@@ -921,10 +921,11 @@ test('17. Design System Editorial v27 (Opção A Verde Abeto + Lucide sem emojis
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const iconsSrc = fs.readFileSync(path.join(ROOT, 'icons.svg'), 'utf8');
   const screenCss = cssSrc.split('@media print')[0];
-  assert.ok(screenCss.includes('#121A2B'), 'background principal Oxford derivado #121A2B');
+  assert.ok(screenCss.includes('#0E1524') && screenCss.includes('#1C2942'), 'contraste nítido entre fundo (#0E1524) e cartões (#1C2942) no dark mode');
+  assert.ok(screenCss.includes('#F1F4F7') && screenCss.includes('#FDFEFF'), 'fundo claro neutro sem amarelado (#F1F4F7) e cartões elevados (#FDFEFF)');
   assert.ok(screenCss.includes('#1F6F5C') && screenCss.includes('#4FB89A'), 'destaque principal Verde Abeto / Esmeralda Profundo');
   assert.ok(screenCss.includes('#CE8A39'), 'Bronze mantido apenas como detalhe metálico');
-  assert.ok(screenCss.includes('#F7F1E5'), 'texto principal off-white quente #F7F1E5');
+  assert.ok(screenCss.includes('#F3F6FA'), 'texto principal off-white limpo #F3F6FA');
   assert.ok(screenCss.includes('backdrop-filter:blur(12px)'), 'glassmorphism sutil nos cards');
   assert.ok(screenCss.includes('tabular-nums'), 'alinhamento tabular-nums global');
   assert.ok(!/#000000|#ffffff/i.test(screenCss), 'sem preto puro (#000000) ou branco puro (#FFFFFF) na UI de tela');
@@ -973,11 +974,11 @@ test('17. Design System Editorial v27 (Opção A Verde Abeto + Lucide sem emojis
     })
   `, ctx);
 
-  assert.equal(res.darkTheme['--bg'], '#121A2B');
+  assert.equal(res.darkTheme['--bg'], '#0E1524');
   assert.equal(res.darkTheme['--accent'], '#4FB89A');
   assert.equal(res.darkTheme['--pos'], '#7FD1B0');
   assert.equal(res.darkTheme['--bronze'], '#CE8A39');
-  assert.equal(res.darkTheme['--text'], '#F7F1E5');
+  assert.equal(res.darkTheme['--text'], '#F3F6FA');
   assert.ok(res.htmlFora.includes('loan-media') && res.htmlFora.includes('Foto do veículo'), 'Card do veículo exibe cabeçalho visual editorial e upload privado de foto');
   assert.ok(res.htmlLogin.includes('login-split') && res.htmlLogin.includes('login-cover-direct'), 'Tela de login usa layout split-screen com suporte a foto de capa');
   assert.ok(res.htmlParc.includes('amort-hero') && res.htmlParc.includes('Saldo Devedor Atual') && res.htmlParc.includes('Progresso da Quitação') && res.htmlParc.includes('Próxima Parcela'), 'Hero Card da amortização exibido');

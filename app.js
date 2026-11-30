@@ -370,8 +370,8 @@ function compressImageFile(file,maxW=1000,quality=0.82){
 }
 
 const THEME_VARS={
-  light:{'--bg':'#F4EFE6','--surface':'rgba(252,249,243,.86)','--surface-solid':'#FCF9F3','--surface-2':'#EFE9DC','--line':'rgba(26,37,61,.11)','--text':'#1A253D','--muted':'#5E677A','--accent':'#1F6F5C','--accent-fill':'#1F6F5C','--accent-soft':'rgba(31,111,92,.11)','--bronze':'#B57428','--petrol-dark':'#1A253D','--neg':'#A34617','--pos':'#1B7A5E','--row-hover':'rgba(31,111,92,.045)','--hdr-bg':'rgba(244,239,230,.86)'},
-  dark:{'--bg':'#121A2B','--surface':'rgba(26,37,61,.64)','--surface-solid':'#1A253D','--surface-2':'rgba(40,55,74,.54)','--line':'rgba(211,199,173,.11)','--text':'#F7F1E5','--muted':'rgba(211,199,173,.72)','--accent':'#4FB89A','--accent-fill':'#1F6F5C','--accent-soft':'rgba(79,184,154,.13)','--bronze':'#CE8A39','--petrol-dark':'#F7F1E5','--neg':'#D46A3B','--pos':'#7FD1B0','--row-hover':'rgba(211,199,173,.05)','--hdr-bg':'rgba(18,26,43,.84)'}
+  light:{'--bg':'#F1F4F7','--surface':'rgba(253,254,255,.95)','--surface-solid':'#FDFEFF','--surface-2':'#EBF0F5','--line':'rgba(20,32,52,.13)','--text':'#162033','--muted':'#566275','--accent':'#1F6F5C','--accent-fill':'#1F6F5C','--accent-soft':'rgba(31,111,92,.11)','--bronze':'#B57428','--petrol-dark':'#162033','--neg':'#B5471A','--pos':'#1B7A5E','--row-hover':'rgba(31,111,92,.045)','--hdr-bg':'rgba(253,254,255,.90)'},
+  dark:{'--bg':'#0E1524','--surface':'rgba(28,41,66,.86)','--surface-solid':'#1C2942','--surface-2':'rgba(39,56,86,.74)','--line':'rgba(218,226,238,.13)','--text':'#F3F6FA','--muted':'rgba(204,214,228,.76)','--accent':'#4FB89A','--accent-fill':'#1F6F5C','--accent-soft':'rgba(79,184,154,.14)','--bronze':'#CE8A39','--petrol-dark':'#F3F6FA','--neg':'#D97042','--pos':'#7FD1B0','--row-hover':'rgba(218,226,238,.055)','--hdr-bg':'rgba(14,21,36,.88)'}
 };
 function applyTheme(t){
   const mode=t==='light'?'light':'dark';
@@ -379,7 +379,7 @@ function applyTheme(t){
   if(document.body)document.body.dataset.theme=mode;
   Object.entries(THEME_VARS[mode]).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   localStorage.setItem('pf-theme',mode);
-  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#121A2B':'#F4EFE6');
+  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#0E1524':'#F1F4F7');
   const btn=document.getElementById('theme-btn');if(btn)btn.innerHTML=mode==='dark'?`<span class="ico-wrap">${ic('sun')}</span><span class="lbl">Claro</span>`:`<span class="ico-wrap">${ic('moon')}</span><span class="lbl">Escuro</span>`;
   if(window.Chart){
     Chart.defaults.font.family='"Plus Jakarta Sans",Inter,-apple-system,Segoe UI,sans-serif';
