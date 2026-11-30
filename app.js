@@ -984,56 +984,104 @@ function rGeral(){
     </table></div>`;
   }
 
-  return `${nrev?`<div class="warn">${nrev} lançamentos aguardando validação (aba <b>Importar / Revisar</b>).</div>`:''}
+  const cShort=C.slice(1,4),cMed=C.slice(1,13);
+  const avgShort=cShort.length?cShort.reduce((a,r)=>a+r.total,0)/cShort.length:k0.total;
+  const sobraShort=cShort.reduce((a,r)=>a+r.sobra,0);
+  const parcShort=cShort.reduce((a,r)=>a+r.g.parcelas,0);
+  const parcMed=cMed.reduce((a,r)=>a+r.g.parcelas,0);
+  const sobraMed=cMed.reduce((a,r)=>a+r.sobra,0);
+  const fim12=cMed[cMed.length-1]||fim;
+  const endParcCount=(mLim)=>S.tx.filter(x=>live(x)&&x.tipo==='parcelada'&&x.tot&&txAmount(x,0)!==0).filter(x=>{
+    const rem=x.tot-x.cur-diffM(x.fatura,base);
+    return rem>=0&&rem<=mLim;
+  }).length;
+  const fimShortParc=endParcCount(3),fimMedParc=endParcCount(12);
+  const flEnd=flow(true).slice(-1)[0]||{patr:fim.saldo||0,fgT:0,projT:0,saldo:fim.saldo||0};
+
+  return `${nrev?`<div class="warn"><span>⚠️ <b>${nrev} lançamento(s)</b> aguardando validação.</span><button class="b" data-act="go-tab" data-go="imp" style="padding:5px 11px;font-size:12px">Revisar agora →</button></div>`:''}
   ${dueAlertsPanel(todayYM(),false)}
-  <div class="bar" style="justify-content:space-between;margin-bottom:10px">
+  <div class="bar" style="justify-content:space-between;margin-bottom:12px">
     ${horizonCtrl()}
-    <span class="note">${optAtivas?`📌 <b>${optAtivas} estimativa(s)</b> ativa(s)`:'Projeção apenas de parcelas e contas programadas'}${S.settings.includePlans?' · 📋 com Planos':''}</span>
+    <span class="note">${optAtivas?`📌 <b>${optAtivas} estimativa(s)</b> ativa(s)`:'Apenas parcelas e contas programadas'}${S.settings.includePlans?' · 📋 com Planos':''}</span>
   </div>
-  <div class="cards">
-    <div class="card"><small>Fatura atual (${lab(k0.ym)})</small><b>${brl(k0.cartao)}</b><small class="sub">${pctRenda}% da renda · Próx. (${lab(k1.ym)}): <b>${brl(k1.cartao)}</b></small></div>
-    <div class="card c-warn"><small>Parcelas futuras (${C.length-1} meses)</small><b>${brl(parcRest)}</b><small class="sub">comprometido até ${lab(fim.ym)}</small></div>
-    <div class="card ${avg>=0?'c-pos':'c-neg'}"><small>Sobra média & Saldo final</small><b class="${cls(avg)}">${brl(avg)}/mês</b><small class="sub">Saldo em ${lab(fim.ym)}: <b class="${cls(fim.saldo)}">${brl(fim.saldo)}</b></small></div>
-    <div class="card"><small>Divisão em ${lab(base)} (Indiv. + 50%)</small><b style="font-size:16px">C: ${brl(sp.payC)} · P: ${brl(sp.payP)}</b><small class="sub">Indiv. C ${brl(sp.Cristian)} · P ${brl(sp.Pedro)} · Conj. ${brl(sp.Conjunto)}</small></div>
+  <div class="horizon-grid">
+    <div class="horizon-card">
+      <div>
+        <span class="horizon-tag">⚡ Curto Prazo · Próx. 3 meses</span>
+        <div class="horizon-val" style="margin-top:6px">${brl(avgShort)}<small style="font-size:12px;font-weight:500;color:var(--muted)">/mês</small></div>
+        <div class="note" style="margin:2px 0 0">Custo médio previsto (cartão + fixas + estim.)</div>
+      </div>
+      <div class="horizon-meta">
+        <span>Parcelas nos 3 meses: <b>${brl(parcShort)}</b></span>
+        <span>Alívio no período: <b>${fimShortParc} parcelamento(s) termina(m)</b></span>
+        <span>Sobra acumulada (3m): <b class="${cls(sobraShort)}">${brl(sobraShort)}</b></span>
+      </div>
+    </div>
+    <div class="horizon-card">
+      <div>
+        <span class="horizon-tag">📆 Médio Prazo · Próx. 12 meses</span>
+        <div class="horizon-val" style="margin-top:6px">${brl(parcMed)}</div>
+        <div class="note" style="margin:2px 0 0">Total de parcelas comprometidas em 12 meses</div>
+      </div>
+      <div class="horizon-meta">
+        <span>Alívio em 12m: <b>${fimMedParc} parcelamento(s) encerram</b></span>
+        <span>Sobra acumulada (12m): <b class="${cls(sobraMed)}">${brl(sobraMed)}</b></span>
+        <span>Saldo em ${lab(fim12.ym)}: <b class="${cls(fim12.saldo)}">${brl(fim12.saldo)}</b></span>
+      </div>
+    </div>
+    <div class="horizon-card">
+      <div>
+        <span class="horizon-tag">🚀 Longo Prazo · Até ${lab(fim.ym)}</span>
+        <div class="horizon-val pos" style="margin-top:6px">${brl(flEnd.patr||fim.saldo)}</div>
+        <div class="note" style="margin:2px 0 0">Patrimônio projetado (Conta + FGTS + Inv. + Projetos)</div>
+      </div>
+      <div class="horizon-meta">
+        <span>Saldo em conta (${lab(fim.ym)}): <b class="${cls(fim.saldo)}">${brl(fim.saldo)}</b></span>
+        <span>Sobra média mensal: <b class="${cls(avg)}">${brl(avg)}/mês</b></span>
+        <div class="bar" style="margin:4px 0 0;gap:6px"><button class="b g" data-act="go-tab" data-go="projetos" style="padding:3px 9px;font-size:11.5px">🎯 Projetos</button><button class="b g" data-act="go-tab" data-go="fluxo" style="padding:3px 9px;font-size:11.5px">💰 Fluxo completo</button></div>
+      </div>
+    </div>
   </div>
-  <div class="sec-lbl">Evolução &amp; Resumo Anual</div>
-  <div class="panel"><h2>Série temporal (${lab(R[0].ym)} a ${lab(R[R.length-1].ym)})</h2>
+  <div class="panel"><h2>Evolução Mensal (${lab(R[0].ym)} a ${lab(R[R.length-1].ym)})</h2>
   <div class="note">Passado = real · Atual = lançada · Futuro = programado${optAtivas?' + estimativas':''}. Clique em uma barra para abrir o mês.</div>
   <canvas id="cg" height="105"></canvas></div>
-  <div class="panel"><h2>Resumo por ano</h2><div class="tw"><table>
-    <thead>
-      <tr>
-        <th colspan="2" class="grp-hdr">Ano & Renda</th>
-        <th colspan="4" class="grp-hdr grp-j bl">Separação por Pessoa (Individuais 100% vs Conjuntas 50/50)</th>
-        <th colspan="2" class="grp-hdr grp-tot bl">Quanto cada um paga no ano</th>
-        <th colspan="4" class="grp-hdr bl">Fechamento Anual</th>
-      </tr>
-      <tr>
-        <th class="l">Ano</th><th>Renda</th>
-        <th class="bl col-c">Indiv. Cristian</th><th class="col-p">Indiv. Pedro</th><th class="col-j">Conjuntas (100%)</th><th class="col-j">50% Conj. (cada)</th>
-        <th class="bl col-c">Total Cristian</th><th class="col-p">Total Pedro</th>
-        <th class="bl">Cartão</th><th>Fora do cartão</th><th class="col-sum">Total Despesas</th><th>Sobra/falta</th>
-      </tr>
-    </thead>
-    <tbody>
-    ${yrs.map(y=>{const rs=R.filter(r=>r.ym.startsWith(y)),iC=rs.reduce((a,r)=>a+r.byQ.Cristian,0),iP=rs.reduce((a,r)=>a+r.byQ.Pedro,0),cj=rs.reduce((a,r)=>a+r.byQ.Conjunto,0),mCj=cj*0.5;return `<tr><td class="l"><b>${y}</b></td><td>${num(sum(rs,'renda'))}</td><td class="bl col-c">${num(iC)}</td><td class="col-p">${num(iP)}</td><td class="col-j">${num(cj)}</td><td class="col-j">${num(mCj)}</td><td class="bl col-c">${num(iC+mCj)}</td><td class="col-p">${num(iP+mCj)}</td><td class="bl">${num(sum(rs,'cartao'))}</td><td>${num(sum(rs,'fora'))}</td><td class="col-sum">${num(sum(rs,'total'))}</td><td class="${cls(sum(rs,'sobra'))}"><b>${num(sum(rs,'sobra'))}</b></td></tr>`}).join('')}
-    </tbody></table></div></div>
   <div class="sec-lbl">Detalhamento Mês a Mês</div>
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">Todos os meses (Individuais × Conjuntas 50/50)</h2>
+      <h2 style="margin:0">Previsão mês a mês</h2>
       <div class="bar" style="margin:0">
         <div class="seg-bar">
-          <button data-act="gmode" data-mode="linhas" class="${geralMode==='linhas'?'on':''}">📑 Itens × Meses</button>
-          <button data-act="gmode" data-mode="meses" class="${geralMode==='meses'?'on':''}">📅 Resumo Agrupado</button>
           <button data-act="gmode" data-mode="tipos" class="${geralMode==='tipos'?'on':''}">💳 Por Tipo</button>
+          <button data-act="gmode" data-mode="meses" class="${geralMode==='meses'?'on':''}">📅 Resumo Casal</button>
+          <button data-act="gmode" data-mode="linhas" class="${geralMode==='linhas'?'on':''}">📑 Itens × Meses</button>
         </div>
         ${geralMode==='linhas'?`<label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="chk-past-m" ${showPastMatrix?'checked':''}> Incluir passadas</label>`:''}
       </div>
     </div>
     ${mainTable}
     <div class="bar" style="margin-top:12px"><button class="b g" data-act="export-xlsx">📊 Exportar planilha completa (.xlsx)</button></div>
-  </div>`;
+  </div>
+  <details class="acc">
+    <summary><span>📊 Resumo Consolidado por Ano (${yrs.join(' · ')})</span></summary>
+    <div class="acc-body"><div class="tw"><table>
+      <thead>
+        <tr>
+          <th colspan="2" class="grp-hdr">Ano & Renda</th>
+          <th colspan="4" class="grp-hdr grp-j bl">Separação por Pessoa (Individuais 100% vs Conjuntas 50/50)</th>
+          <th colspan="2" class="grp-hdr grp-tot bl">Quanto cada um paga no ano</th>
+          <th colspan="4" class="grp-hdr bl">Fechamento Anual</th>
+        </tr>
+        <tr>
+          <th class="l">Ano</th><th>Renda</th>
+          <th class="bl col-c">Indiv. Cristian</th><th class="col-p">Indiv. Pedro</th><th class="col-j">Conjuntas (100%)</th><th class="col-j">50% Conj. (cada)</th>
+          <th class="bl col-c">Total Cristian</th><th class="col-p">Total Pedro</th>
+          <th class="bl">Cartão</th><th>Fora do cartão</th><th class="col-sum">Total Despesas</th><th>Sobra/falta</th>
+        </tr>
+      </thead>
+      <tbody>
+      ${yrs.map(y=>{const rs=R.filter(r=>r.ym.startsWith(y)),iC=rs.reduce((a,r)=>a+r.byQ.Cristian,0),iP=rs.reduce((a,r)=>a+r.byQ.Pedro,0),cj=rs.reduce((a,r)=>a+r.byQ.Conjunto,0),mCj=cj*0.5;return `<tr><td class="l"><b>${y}</b></td><td>${num(sum(rs,'renda'))}</td><td class="bl col-c">${num(iC)}</td><td class="col-p">${num(iP)}</td><td class="col-j">${num(cj)}</td><td class="col-j">${num(mCj)}</td><td class="bl col-c">${num(iC+mCj)}</td><td class="col-p">${num(iP+mCj)}</td><td class="bl">${num(sum(rs,'cartao'))}</td><td>${num(sum(rs,'fora'))}</td><td class="col-sum">${num(sum(rs,'total'))}</td><td class="${cls(sum(rs,'sobra'))}"><b>${num(sum(rs,'sobra'))}</b></td></tr>`}).join('')}
+      </tbody></table></div></div>
+  </details>`;
 }
 function drawGeral(){
   const R=series(),L=R.map(r=>lab(r.ym));
@@ -1284,6 +1332,10 @@ function rMes(){
     </div>
     ${off.length?`<div class="tw"><table><tr><th class="l">Pago</th><th class="l">Item</th><th>Venc.</th><th>Valor</th></tr>${off.map(o=>{const ok=isPaid(ym,o.id),ds=dueStatus(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok?'opacity:.6':''}"><td class="l">${o.kind==='receita'?'<span class="pos">✓</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${o.quem}${o.quem==='Conjunto'?' · 50/50':''}${esc(pTag)})</small></td><td>${o.venc?(ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:'dia '+o.venc):'–'}</td><td class="${o.kind==='receita'?'pos':'neg'}">${o.kind==='receita'?'+':'-'}${num(offAmt(o)*weight(o.quem))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
   </div>
+  ${activeLoans(ym).filter(l=>!l.quitado).map(l=>`<div class="loan-strip" data-act="go-tab" data-go="fora" title="Abrir painel completo de financiamentos">
+    <div><b>🚗 ${esc(l.o.nome)}</b> <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
+    <span class="due-badge due-soon">${l.pct}% pago →</span>
+  </div>`).join('')}
 
   <div class="sec-lbl">Análises e Detalhamento (clique para abrir)</div>
   <details class="acc">
@@ -2029,6 +2081,23 @@ function rLanc(){
   <div class="note">Dica: selecione múltiplos itens na 1ª coluna para alterar Quem, Tipo, Categoria ou excluir em lote. Lançamentos "Cristian" ou "Pedro" são 100% individuais; apenas "Conjunto" é dividido 50/50.</div></div>`;
 }
 const OCATS=['Moradia','Transporte','Impostos','Saúde','Educação','Seguros','Lazer','Outros'];
+function loanStats(o,refYm=S.settings.base){
+  const total=Math.max(1,(+o.np||0)||(o.fim&&o.inicio?Math.max(1,diffM(o.inicio,o.fim)+1):1));
+  const ant=Math.max(0,+o.antecipadas||0);
+  const elapsedBefore=o.inicio<=refYm?Math.max(0,diffM(o.inicio,refYm)):0;
+  const curPaid=o.inicio<=refYm&&isPaid(refYm,o.id);
+  const pagas=Math.min(total,elapsedBefore+(curPaid?1:0)+ant);
+  const faltam=Math.max(0,total-pagas);
+  const pct=Math.min(100,Math.round(pagas/total*100));
+  const pmt=offV(o,refYm);
+  const endYm=o.fim||addM(o.inicio,Math.max(0,total-1-ant));
+  const curNum=Math.min(total,elapsedBefore+1);
+  return {o,total,ant,pagas,faltam,pct,pmt,pagoVal:pagas*pmt,restVal:faltam*pmt,endYm,curNum,curPaid,quitado:faltam===0};
+}
+function activeLoans(refYm=S.settings.base){
+  return S.off.filter(o=>o.kind!=='receita'&&((+o.np||0)>1||(o.fim&&o.inicio&&diffM(o.inicio,o.fim)>=1&&/carro|veic|moto|financ|emprest|consorc|imovel|apart|parc/i.test((o.nome||'')+' '+(o.cat||'')))))
+    .map(o=>loanStats(o,refYm));
+}
 function rFora(){
   const ref=F.om||S.settings.base,Ms=allMonths(),items=S.off;
   const st=o=>o.inicio>ref?['futuro','#e3f1f3','#305BF3']:(o.fim&&o.fim<ref?['encerrado','#f1f3f5','#80868f']:['ativo','#e3f4e8','#2b8a3e']);
@@ -2039,6 +2108,39 @@ function rFora(){
   const renda=tot(rec),fora=tot(des),pagoVal=paidDes.reduce((a,o)=>a+offV(o,ref),0);
   const conjDes=actDes.filter(o=>o.quem==='Conjunto').reduce((a,o)=>a+offV(o,ref),0);
   const indDes=fora-conjDes;
+  const loans=activeLoans(ref);
+  const loansPanel=loans.length?`<div class="sec-lbl">Financiamentos &amp; Parcelamentos (ex.: Carro)</div>
+  <div class="loan-grid">${loans.map(l=>{
+    const ico=/carro|veic|moto|auto/i.test(l.o.nome+' '+l.o.cat)?'🚗':/imovel|casa|apart/i.test(l.o.nome)?'🏠':'📄';
+    const isConj=l.o.quem==='Conjunto';
+    return `<div class="loan-card">
+      <div class="loan-hdr">
+        <div>
+          <div class="loan-title">${ico} ${esc(l.o.nome)}</div>
+          <div class="loan-sub">${l.o.quem}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''} · Pago por: <b>${esc(l.o.pagoPor||'Cristian')}</b>${l.ant?` · ${l.ant} antecipada(s)`:''}</div>
+        </div>
+        <span class="due-badge ${l.quitado?'due-ok':'due-soon'}">${l.quitado?'Quitado ✓':`Parcela ${l.curNum}/${l.total}`}</span>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+          <span><b>${l.pagas}</b> pagas · <b>${l.faltam}</b> faltam</span>
+          <b>${l.pct}%</b>
+        </div>
+        <div class="proj-prog" style="margin:0"><div class="proj-bar" style="width:${l.pct}%"></div></div>
+      </div>
+      <div class="loan-stats">
+        <div><small>Já pago</small><b>${brl(l.pagoVal)}</b></div>
+        <div><small>Falta pagar</small><b>${brl(l.restVal)}</b></div>
+        <div><small>Parcela</small><b>${brl(l.pmt)}</b></div>
+        <div><small>Quita em</small><b>${lab(l.endYm)}</b></div>
+      </div>
+      <div class="bar" style="margin:0">
+        ${!l.quitado&&offActive(l.o,ref)?`<button class="b ${l.curPaid?'g':''}" data-act="quick-pay" data-id="${l.o.id}" data-ym="${ref}" style="padding:5px 10px;font-size:12px" ${l.curPaid?'disabled':''}>${l.curPaid?`✓ ${lab(ref)} paga`:`✓ Marcar ${lab(ref)} paga`}</button>`:''}
+        ${!l.quitado?`<button class="b g" data-act="loan-antecipar" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px" title="Abate 1 parcela do final do contrato">⚡ Antecipar 1 parcela</button>`:''}
+        <button class="b g" data-act="loan-amort" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">🧪 Simular quitação</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`:'';
   const catOpts=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===(sel||'Outros')?'selected':''}>${esc(c)}</option>`).join('');
   const pagoPorOpts=sel=>[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)']].map(([k,v])=>`<option value="${k}" ${(sel||'Cristian')===k?'selected':''}>${v}</option>`).join('');
   const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),ds=active&&!isRec?dueStatus(o,ref):null;return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':''}">
@@ -2062,6 +2164,7 @@ function rFora(){
     <div class="bar" style="margin:0"><b>Mês de referência</b><select id="fom">${Ms.map(m=>`<option value="${m}" ${m===ref?'selected':''}>${lab(m)}</option>`).join('')}</select></div>
     <div class="bar" style="margin:0">
       <button class="b" data-act="add-off" data-cat="Outros" data-kind="despesa">+ Nova Despesa</button>
+      <button class="b g" data-act="add-loan">🚗 + Financiamento</button>
       <button class="b g" data-act="add-off" data-cat="Renda" data-kind="receita" data-quem="Cristian">+ Nova Renda</button>
       <button class="b g" data-act="add-cat">+ Nova categoria</button>
     </div>
@@ -2072,6 +2175,7 @@ function rFora(){
    <div class="card"><small>Individuais Fora do Cartão</small><b>${brl(indDes)}</b><small class="sub">Total fora do cartão: ${brl(fora)}</small></div>
    <div class="card ${paidDes.length===actDes.length&&actDes.length?'c-pos':'c-warn'}"><small>Contas pagas (${lab(ref)})</small><b>${paidDes.length}/${actDes.length}</b><small class="sub">${brl(pagoVal)} pagos · faltam ${brl(Math.max(0,fora-pagoVal))}</small></div>
   </div>
+  ${loansPanel}
   ${dueAlertsPanel(ref,true)}
   <div class="sec-lbl">Rendas &amp; Contas Recorrentes</div>
   <div class="panel">
@@ -2811,7 +2915,33 @@ function act(el){
   else if(a==='add-x'){const l=el.dataset.list,b=S.settings.base,def={inv:{nome:'Novo investimento',quem:'Conjunto',valor:0,saldo:0,rend:0.8,inicio:b,fim:null},saques:{quem:'Cristian',mes:b,valor:0,destino:'caixa',nome:'Saque FGTS'},compras:{nome:'Nova compra',quem:'Conjunto',mes:b,valor:0,np:1}}[l];S.extras[l].push({id:Date.now(),...def})}
   else if(a==='del-x'){const l=el.closest('tr').dataset.list;S.extras[l]=S.extras[l].filter(x=>x.id!==id)}
   else if(a==='add-cat'){const n=prompt('Nome da nova categoria:');if(!n)return;S.off.push({id:Date.now(),nome:'Novo item',quem:'Conjunto',kind:'despesa',valor:0,inicio:S.settings.base,fim:null,cat:n.trim(),freq:'mensal'})}
-  else if(a==='add-off'){const d=el.dataset;S.off.push({id:Date.now(),nome:d.nome||'Novo item',quem:d.quem||'Conjunto',kind:d.kind||'despesa',valor:0,inicio:S.settings.base,fim:null,cat:d.cat||'',freq:d.freq||'mensal'})}
+  else if(a==='add-off'){const d=el.dataset;S.off.push({id:Date.now(),nome:d.nome||'Novo item',quem:d.quem||'Conjunto',pagoPor:'Cristian',kind:d.kind||'despesa',valor:0,inicio:S.settings.base,fim:null,cat:d.cat||'',freq:d.freq||'mensal'})}
+  else if(a==='add-loan'){
+    const b=S.settings.base,np=48;
+    S.off.push({id:Date.now(),nome:'Parcela Carro',quem:'Conjunto',pagoPor:'Cristian',kind:'despesa',valor:2378.59,venc:10,inicio:b,fim:addM(b,np-1),np,antecipadas:0,cat:'Transporte',freq:'mensal'});
+    logAudit('Financiamento criado','Parcela Carro (48x · R$ 2.378,59)');
+  }
+  else if(a==='loan-antecipar'){
+    const o=S.off.find(x=>String(x.id)===String(el.dataset.id));
+    if(!o)return;
+    const st=loanStats(o,F.om||S.settings.base);
+    if(st.faltam<=0)return;
+    if(!confirm(`Registrar 1 parcela antecipada/amortizada em "${o.nome}"?\nRestarão ${st.faltam-1} parcela(s) e o término recuará 1 mês.`))return;
+    o.antecipadas=(+o.antecipadas||0)+1;
+    const curEnd=o.fim||st.endYm;
+    if(curEnd)o.fim=addM(curEnd,-1);
+    logAudit('Parcela antecipada',`${o.nome} (${o.antecipadas} antecipada(s) · novo fim ${o.fim?lab(o.fim):'–'})`);
+  }
+  else if(a==='loan-amort'){
+    const o=S.off.find(x=>String(x.id)===String(el.dataset.id));
+    if(o){
+      const st=loanStats(o,S.settings.base);
+      const r=(+S.extras.amort?.jurosMes||0.85)/100;
+      const pv=r>0?st.pmt*(1-Math.pow(1+r,-Math.max(1,st.faltam)))/r:st.restVal;
+      S.extras.amort=Object.assign(S.extras.amort||{},{offId:String(o.id),nome:o.nome,pmt:+st.pmt.toFixed(2),meses:Math.max(1,st.faltam),saldo:Math.round(pv)});
+    }
+    cenMode='amort';tab='cen';save();render();return;
+  }
   else if(a==='imp-merge'){if(!confirmImport('merge'))return}
   else if(a==='imp-replace'){if(!confirmImport('replace'))return}
   else if(a==='imp-cancel'){IMP=null}

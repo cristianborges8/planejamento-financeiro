@@ -395,6 +395,94 @@ main{padding:22px 26px 94px;max-width:1380px;margin:auto}
   z-index:1;
 }
 
+/* Financing / Loan Progress Cards (Carro & Parcelamentos) */
+.loan-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(310px,1fr));
+  gap:16px;
+  margin-bottom:18px;
+}
+.loan-card{
+  background:var(--surface);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:18px 20px;
+  box-shadow:var(--glass-shadow);
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.loan-card:hover{border-color:var(--line-strong)}
+.loan-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.loan-title{font-size:15.5px;font-weight:700;letter-spacing:-.015em;color:var(--text)}
+.loan-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.loan-stats{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:10px 12px;
+}
+.loan-stats div small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.loan-stats div b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.loan-strip{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 14px;
+  align-items:center;
+  justify-content:space-between;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:11px 16px;
+  margin-bottom:16px;
+  cursor:pointer;
+  transition:border-color .15s;
+}
+.loan-strip:hover{border-color:var(--accent)}
+
+/* Horizon Cards (Curto / Médio / Longo Prazo) */
+.horizon-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  margin-bottom:18px;
+}
+.horizon-card{
+  background:var(--surface);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:18px 20px;
+  box-shadow:var(--glass-shadow);
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:10px;
+}
+.horizon-card:hover{border-color:var(--line-strong)}
+.horizon-tag{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:11px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  color:var(--azure);
+}
+:root:not([data-theme="dark"]) .horizon-tag{color:var(--accent)}
+.horizon-val{font-size:24px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.15}
+.horizon-meta{display:grid;gap:4px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:9px}
+.horizon-meta b{color:var(--text)}
+@media(max-width:920px){.horizon-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.loan-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* Rows & Tables */
 .row{display:flex;gap:16px;flex-wrap:wrap}
 .row>.panel{flex:1;min-width:340px}
