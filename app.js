@@ -45,7 +45,7 @@ function mig(d){
   if(st.fgtsRate==null)st.fgtsRate=0.25;
   if(!Array.isArray(st.varItems))st.varItems=[];
   else st.varItems=st.varItems.filter(v=>v&&v.nome);
-  d.off.forEach(o=>{if(!o.freq)o.freq='mensal'});
+  d.off.forEach(o=>{if(!o.freq)o.freq='mensal';if(o.kind!=='receita'&&!o.pagoPor)o.pagoPor='Cristian'});
   d.tx.forEach(x=>{
     if(!x.fatura)x.fatura=d.settings.base;
     if(/quintoandar/i.test(x.desc)){
@@ -304,12 +304,12 @@ function restoreFocus(m,fc){
 }
 function updateMobBar(){
   const mb=document.getElementById('mob-bar');if(!mb)return;
-  const base=S.settings.base,k0=compute(1)[0],sp=split(base);
-  const offP=S.off.filter(o=>offActive(o,base)&&o.kind!=='receita').reduce((a,o)=>a+offV(o,base)*(o.quem==='Pedro'?1:o.quem==='Conjunto'?0.5:0),0);
+  const base=S.settings.base,k0=compute(1)[0],lv=monthLiveTotals(base),ac=lv.acerto;
+  const acLbl=ac.liquido>=0?'Pix Pedro ▸':'Pix Cristian ▸';
   mb.innerHTML=`<span><small>Mês base</small><b>${lab(base)}</b></span>
     <span><small>Fatura atual</small><b>${brl(k0.cartao)}</b></span>
     <span><small>Sobra mês</small><b class="${cls(k0.sobra)}">${brl(k0.sobra)}</b></span>
-    <span style="cursor:pointer" data-jump-mob="mes" title="Abrir Visão mensal"><small>Parte Pedro ▸</small><b>${brl(sp.payP+offP)}</b></span>`;
+    <span style="cursor:pointer" data-jump-mob="mes" title="Abrir Visão mensal"><small>${acLbl}</small><b>${brl(Math.abs(ac.liquido))}</b></span>`;
   mb.querySelector('[data-jump-mob]')?.addEventListener('click',()=>{tab='mes';render()});
 }
 const TAB_HINTS={
@@ -610,6 +610,28 @@ function buildPixPayload({chave,titular,cidade,valor,txid}){
   const base=pixField('00','01')+pixField('26',gui)+pixField('52','0000')+pixField('53','986')+amt+pixField('58','BR')+pixField('59',name)+pixField('60',city)+pixField('62',pixField('05',tid))+'6304';
   return base+crc16CCITT(base);
 }
+function calcAcerto(ym,payP,offDespAll,getVal){
+  let offPedroDeve=0,offCristianAbate=0,offDiretoPedro=0;
+  const addItems=[],subItems=[],diretoPedroItems=[];
+  offDespAll.forEach(o=>{
+    const val=+getVal(o)||0;
+    if(!val)return;
+    const pPor=o.pagoPor||'Cristian';
+    if(pPor==='Cristian'){
+      if(o.quem==='Pedro'){offPedroDeve+=val;addItems.push({nome:o.nome,valor:val,total:val,tag:'100% Pedro'})}
+      else if(o.quem==='Conjunto'){offPedroDeve+=val*0.5;addItems.push({nome:o.nome,valor:val*0.5,total:val,tag:`50% de ${brl(val)}`})}
+    }else if(pPor==='Pedro'){
+      if(o.quem==='Cristian'){offCristianAbate+=val;subItems.push({nome:o.nome,valor:val,total:val,tag:'100% Cristian pago p/ Pedro'})}
+      else if(o.quem==='Conjunto'){offCristianAbate+=val*0.5;subItems.push({nome:o.nome,valor:val*0.5,total:val,tag:`50% de ${brl(val)} pago p/ Pedro`})}
+      else if(o.quem==='Pedro'){offDiretoPedro+=val;diretoPedroItems.push({nome:o.nome,valor:val,total:val,tag:'Pago direto p/ Pedro'})}
+    }
+  });
+  const cardPedro=+payP||0;
+  const bruto=+(cardPedro+offPedroDeve).toFixed(2);
+  const descontos=+offCristianAbate.toFixed(2);
+  const liquido=+(bruto-descontos).toFixed(2);
+  return {cardPedro,offPedroDeve:+offPedroDeve.toFixed(2),bruto,descontos,liquido,offDiretoPedro:+offDiretoPedro.toFixed(2),addItems,subItems,diretoPedroItems};
+}
 function monthLiveTotals(ym){
   const rawItems=monthItems(ym);
   const sp={Cristian:0,Pedro:0,Conjunto:0};
@@ -626,7 +648,8 @@ function monthLiveTotals(ym){
   const offsC=offIndC+offConj*0.5,offsP=offIndP+offConj*0.5;
   const totIndC=sp.Cristian+offIndC,totIndP=sp.Pedro+offIndP,totConj=sp.Conjunto+offConj,meioConj=totConj*0.5;
   const totC=payC+offsC,totP=payP+offsP;
-  return {rawItems,sp,g,payC,payP,offAll,offDespAll,offRecAll,recByQ,recC,recP,offIndC,offIndP,offConj,offsC,offsP,totIndC,totIndP,totConj,meioConj,totC,totP};
+  const acerto=calcAcerto(ym,payP,offDespAll,o=>offV(o,ym));
+  return {rawItems,sp,g,payC,payP,offAll,offDespAll,offRecAll,recByQ,recC,recP,offIndC,offIndP,offConj,offsC,offsP,totIndC,totIndP,totConj,meioConj,totC,totP,acerto};
 }
 function freezeMonth(ym){
   const t=monthLiveTotals(ym);
@@ -644,15 +667,16 @@ function freezeMonth(ym){
     off:{Cristian:t.offIndC,Pedro:t.offIndP,Conjunto:t.offConj,total:t.offIndC+t.offIndP+t.offConj,offsC:t.offsC,offsP:t.offsP},
     totIndC:t.totIndC,totIndP:t.totIndP,totConj:t.totConj,meioConj:t.meioConj,
     totC:t.totC,totP:t.totP,totalGeral:t.totC+t.totP,
+    acerto:t.acerto,
     sobraC:t.recC-t.totC,sobraP:t.recP-t.totP,sobraCasal:(t.recC+t.recP)-(t.totC+t.totP),
     acertoOk:isPaid(ym,'acerto'),
     pix:pix?structuredClone(pix):null,
     items:{
       card:t.rawItems.map(i=>({desc:i.desc,quem:i.quem,tipo:i.tipo,cat:i.cat||'Outros',valor:+i.valor.toFixed(2),sub:i.sub||''})),
-      off:t.offAll.map(o=>({id:o.id,nome:o.nome,quem:o.quem,kind:o.kind,valor:+offV(o,ym).toFixed(2),venc:o.venc||null,cat:o.cat||'Outros',origem:o.origem||''}))
+      off:t.offAll.map(o=>({id:o.id,nome:o.nome,quem:o.quem,pagoPor:o.pagoPor||'Cristian',kind:o.kind,valor:+offV(o,ym).toFixed(2),venc:o.venc||null,cat:o.cat||'Outros',origem:o.origem||''}))
     }
   };
-  logAudit('Fechamento oficial',`Encerrou o mês ${lab(ym)} (DRE congelada · Acerto Pedro ${brl(t.totP)})`);
+  logAudit('Fechamento oficial',`Encerrou o mês ${lab(ym)} (DRE congelada · Pix ${brl(t.acerto.liquido)})`);
 }
 function unfreezeMonth(ym){
   if(!S.extras.closedMonths?.[ym])return false;
@@ -664,30 +688,38 @@ function unfreezeMonth(ym){
 }
 function buildWhatsAppAcerto(ym,ctx){
   const cfg=S.extras.pixConfig||{},pix=ctx.pix||S.extras.acertoPix?.[ym]||null;
+  const ac=ctx.acerto||calcAcerto(ym,ctx.payP,ctx.offDesp,o=>o.valor);
   const pedroCard=ctx.cardItems.filter(i=>i.quem==='Pedro'||i.quem==='Conjunto').map(i=>({
     nome:i.desc,part:i.quem==='Conjunto'?i.valor*0.5:i.valor,tag:i.quem==='Conjunto'?`50% de ${brl(i.valor)}`:'100% Pedro'
   }));
-  const pedroOff=ctx.offDesp.filter(o=>o.quem==='Pedro'||o.quem==='Conjunto').map(o=>({
-    nome:o.nome,part:o.quem==='Conjunto'?o.valor*0.5:o.valor,tag:o.quem==='Conjunto'?`50% de ${brl(o.valor)}`:'100% Pedro'
-  }));
-  const allP=[...pedroOff,...pedroCard].sort((a,b)=>b.part-a.part);
-  const top=allP.slice(0,12),rest=allP.slice(12);
+  const allAdd=[...ac.addItems.map(x=>({nome:x.nome,part:x.valor,tag:x.tag})),...pedroCard].sort((a,b)=>b.part-a.part);
+  const top=allAdd.slice(0,12),rest=allAdd.slice(12);
   const restSum=rest.reduce((a,x)=>a+x.part,0);
+  const dir=ac.liquido>=0?`Pedro → ${cfg.titular||'Cristian'}`:`${cfg.titular||'Cristian'} → Pedro`;
   const lines=[
     `💸 *Acerto Financeiro — ${lab(ym)}*${ctx.frozen?' (Fechamento Oficial 🔒)':''}`,
     ``,
-    `*Total a transferir (Pedro → ${cfg.titular||'Cristian'}): ${brl(ctx.totP)}*`,
-    `• Cartão (Indiv. Pedro + 50% Conj.): ${brl(ctx.payP)}`,
-    `• Fora do cartão (Aluguel/Carro/etc.): ${brl(ctx.offsP)}`,
-    ``
+    `*Valor líquido do Pix (${dir}): ${brl(Math.abs(ac.liquido))}*`,
+    `• (+) Cartão (Indiv. Pedro + 50% Conj.): ${brl(ac.cardPedro)}`,
+    `• (+) Contas pagas p/ Cristian (Carro/Casa): ${brl(ac.offPedroDeve)}`
   ];
+  if(ac.descontos>0)lines.push(`• (−) Descontos / Pago p/ Pedro: −${brl(ac.descontos)}`);
+  lines.push(``);
+  if(ac.subItems.length){
+    lines.push(`➖ *Descontos abatidos no acerto:*`);
+    ac.subItems.forEach(x=>lines.push(`- ${x.nome} (${x.tag}): −${brl(x.valor)}`));
+    lines.push(``);
+  }
   if(top.length){
-    lines.push(`📋 *Detalhamento dos principais itens:*`);
+    lines.push(`📋 *Principais itens somados:*`);
     top.forEach(x=>lines.push(`- ${x.nome} (${x.tag}): ${brl(x.part)}`));
     if(rest.length)lines.push(`- +${rest.length} outros itens: ${brl(restSum)}`);
     lines.push(``);
   }
-  if(cfg.chave)lines.push(`🔑 *Chave Pix (${cfg.titular||'Cristian'}):* ${cfg.chave}`);
+  if(ac.diretoPedroItems.length){
+    lines.push(`ℹ️ _Fora do Pix (pago direto p/ Pedro): ${ac.diretoPedroItems.map(x=>`${x.nome} ${brl(x.valor)}`).join(', ')}_`);
+  }
+  if(cfg.chave&&ac.liquido>0)lines.push(`🔑 *Chave Pix (${cfg.titular||'Cristian'}):* ${cfg.chave}`);
   if(pix)lines.push(`✅ _Acerto registrado: ${brl(pix.valor)} em ${fmtDateBR(pix.data)}${pix.codigo?' (Ref: '+pix.codigo+')':''}_`);
   return lines.join('\n').trim();
 }
@@ -1091,7 +1123,7 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
 function rMes(){
   const base=S.settings.base,Ms=allMonths();if(!MS||!Ms.includes(MS))MS=base;
   const ym=MS,frozen=S.extras.closedMonths?.[ym]||null;
-  let rawItems,sp,payC,payP,offAll,offDespAll,recC,recP,offIndC,offIndP,offConj,offsC,offsP,totIndC,totIndP,totConj,meioConj,totC,totP;
+  let rawItems,sp,payC,payP,offAll,offDespAll,recC,recP,offIndC,offIndP,offConj,offsC,offsP,totIndC,totIndP,totConj,meioConj,totC,totP,acerto;
   if(frozen){
     rawItems=frozen.items?.card||[];
     sp={Cristian:frozen.card.Cristian||0,Pedro:frozen.card.Pedro||0,Conjunto:frozen.card.Conjunto||0};
@@ -1103,13 +1135,14 @@ function rMes(){
     offsC=frozen.off.offsC||0;offsP=frozen.off.offsP||0;
     totIndC=frozen.totIndC||0;totIndP=frozen.totIndP||0;totConj=frozen.totConj||0;meioConj=frozen.meioConj||0;
     totC=frozen.totC||0;totP=frozen.totP||0;
+    acerto=frozen.acerto||calcAcerto(ym,payP,offDespAll,o=>+o.valor||0);
   }else{
     const lv=monthLiveTotals(ym);
     rawItems=lv.rawItems;sp=lv.sp;payC=lv.payC;payP=lv.payP;
     offAll=lv.offAll;offDespAll=lv.offDespAll;recC=lv.recC;recP=lv.recP;
     offIndC=lv.offIndC;offIndP=lv.offIndP;offConj=lv.offConj;offsC=lv.offsC;offsP=lv.offsP;
     totIndC=lv.totIndC;totIndP=lv.totIndP;totConj=lv.totConj;meioConj=lv.meioConj;
-    totC=lv.totC;totP=lv.totP;
+    totC=lv.totC;totP=lv.totP;acerto=lv.acerto;
   }
   const offAmt=o=>frozen?(+o.valor||0):offV(o,ym);
   const items=rawItems.map(i=>({...i,valor:i.valor*weight(i.quem)})).filter(i=>i.valor!==0).sort((a,b)=>b.valor-a.valor);
@@ -1122,7 +1155,9 @@ function rMes(){
   const vLab={casal:'casal',cristian:'Cristian',pedro:'Pedro',conjunto:'Conjunto'}[view];
   const fatOk=isPaid(ym,'fatura'),acOk=isPaid(ym,'acerto'),pix=S.extras.acertoPix?.[ym]||frozen?.pix||null;
   const pixCfg=S.extras.pixConfig||{chave:'',titular:'Cristian',cidade:'SAO PAULO'};
-  const waMsg=buildWhatsAppAcerto(ym,{totP,payP,offsP,cardItems:rawItems,offDesp:offDespAll.map(o=>({...o,valor:offAmt(o)})),frozen,pix});
+  const pixVal=Math.abs(acerto.liquido);
+  const pixDir=acerto.liquido>=0?`Pedro transfere para <b>${esc(pixCfg.titular||'Cristian')}</b>`:`<b>${esc(pixCfg.titular||'Cristian')}</b> transfere para Pedro`;
+  const waMsg=buildWhatsAppAcerto(ym,{totP,payP,offsP,acerto,cardItems:rawItems,offDesp:offDespAll.map(o=>({...o,valor:offAmt(o)})),frozen,pix});
   const fdFull=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
   const buildPersonPanel=(q,title,subCls,isConj)=>{
@@ -1134,7 +1169,7 @@ function rMes(){
       <div class="tw"><table>
         <thead><tr><th class="l">Item</th><th class="l">Origem</th><th>Parc.</th><th>Valor (100%)</th>${isConj?'<th>50% (cada)</th>':''}</tr></thead>
         <tbody>
-          ${oList.map(o=>`<tr><td class="l"><b>${esc(o.nome)}</b></td><td class="l"><span class="pill-orig">Fora${o.venc?` · dia ${o.venc}`:''}</span></td><td>–</td><td>${num(offAmt(o))}</td>${isConj?`<td class="col-j">${num(offAmt(o)*0.5)}</td>`:''}</tr>`).join('')}
+          ${oList.map(o=>`<tr><td class="l"><b>${esc(o.nome)}</b>${(o.pagoPor||'Cristian')!=='Cristian'?` <small class="note">(pago p/ ${esc(o.pagoPor==='Proprio'?'cada um':o.pagoPor)})</small>`:''}</td><td class="l"><span class="pill-orig">Fora${o.venc?` · dia ${o.venc}`:''}</span></td><td>–</td><td>${num(offAmt(o))}</td>${isConj?`<td class="col-j">${num(offAmt(o)*0.5)}</td>`:''}</tr>`).join('')}
           ${cList.map(x=>`<tr><td class="l">${esc(x.desc.slice(0,40))}</td><td class="l"><span class="pill-orig">Cartão · ${TIPOS[x.tipo]}</span></td><td>${x.sub||'–'}</td><td>${num(x.valor)}</td>${isConj?`<td class="col-j">${num(x.valor*0.5)}</td>`:''}</tr>`).join('')}
           ${!oList.length&&!cList.length?`<tr><td class="l note" colspan="${isConj?5:4}">Nenhum item neste mês.</td></tr>`:''}
           <tr class="sub-row ${subCls}"><td class="l">= SOMA ${isConj?'CONJUNTAS':'INDIVIDUAL '+q.toUpperCase()}</td><td></td><td></td><td>${num(totG)}</td>${isConj?`<td>${num(totG*0.5)}</td>`:''}</tr>
@@ -1158,12 +1193,12 @@ function rMes(){
       <div class="card"><small>Renda (${vLab})</small><b>${brl(renda)}</b><small class="sub">Cristian: ${brl(recC)} · Pedro: ${brl(recP)}</small></div>
       <div class="card"><small>Gastos Individuais (100%)</small><b style="font-size:17px">${brl(totIndC+totIndP)}</b><small class="sub">🔵 Cristian: ${brl(totIndC)} · 🟠 Pedro: ${brl(totIndP)}</small></div>
       <div class="card c-warn"><small>Conjuntas (Total 100% → 50/50)</small><b>${brl(totConj)}</b><small class="sub">${brl(meioConj)} p/ cada (Cartão ${brl(sp.Conjunto)} + Fora ${brl(offConj)})</small></div>
-      <div class="card" style="border-top:3px solid #d9480f"><small>📌 Total Pedro (Acerto) &amp; Status</small><b>${brl(totP)}</b><small class="sub">Cristian: ${brl(totC)} · Sobra P: <b class="${cls(recP-totP)}">${brl(recP-totP)}</b></small>
+      <div class="card" style="border-top:3px solid #d9480f"><small>📌 Pix Líquido (${acerto.liquido>=0?'Pedro → Cristian':'Cristian → Pedro'})</small><b>${brl(pixVal)}</b><small class="sub">${acerto.descontos>0?`Bruto ${brl(acerto.bruto)} − Desc. ${brl(acerto.descontos)} · `:''}Custo Pedro: ${brl(totP)}</small>
         <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
           <label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" data-paid="fatura" data-ym="${ym}" ${fatOk?'checked':''}><span class="${fatOk?'pos':''}">${fatOk?'Fatura paga ✓':'Fatura aberta'}</span></label>
-          <label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" data-paid="acerto" data-ym="${ym}" data-calc="${totP.toFixed(2)}" data-card="${payP.toFixed(2)}" data-off="${offsP.toFixed(2)}" ${acOk?'checked':''}><span class="${acOk?'pos':''}">${acOk?'Acerto ok ✓':'Acerto pend.'}</span></label>
+          <label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" data-paid="acerto" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" ${acOk?'checked':''}><span class="${acOk?'pos':''}">${acOk?'Acerto ok ✓':'Acerto pend.'}</span></label>
         </div>
-        ${pix?`<button type="button" class="pix-pill" data-act="edit-pix" data-ym="${ym}" data-calc="${totP.toFixed(2)}" data-card="${payP.toFixed(2)}" data-off="${offsP.toFixed(2)}" title="Ver ou editar comprovante Pix registrado">${acOk?'💸':'⚠️'} Pix ${brl(pix.valor)} · ${fmtDateBR(pix.data)}${pix.codigo?' · '+esc(pix.codigo.slice(0,12)):''} ✎</button>`:(acOk?`<button type="button" class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${totP.toFixed(2)}" data-card="${payP.toFixed(2)}" data-off="${offsP.toFixed(2)}" style="margin-top:6px;padding:3px 9px;font-size:11.5px">+ Registrar dados do Pix (IRPF)</button>`:'')}
+        ${pix?`<button type="button" class="pix-pill" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" title="Ver ou editar comprovante Pix registrado">${acOk?'💸':'⚠️'} Pix ${brl(pix.valor)} · ${fmtDateBR(pix.data)}${pix.codigo?' · '+esc(pix.codigo.slice(0,12)):''} ✎</button>`:(acOk?`<button type="button" class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" style="margin-top:6px;padding:3px 9px;font-size:11.5px">+ Registrar dados do Pix (IRPF)</button>`:'')}
       </div>
     </div>
   </div>
@@ -1173,14 +1208,21 @@ function rMes(){
   <div class="panel acerto-card">
     <div class="acerto-grid">
       <div>
-        <h2 style="margin-bottom:4px">💬 Card de Acerto Mensal — WhatsApp &amp; Pix (${lab(ym)})</h2>
-        <div class="note">Pedro transfere para <b>${esc(pixCfg.titular||'Cristian')}</b>: <b style="font-size:15px;color:var(--text)">${brl(totP)}</b> (Cartão: ${brl(payP)} + Fora: ${brl(offsP)}) ${acOk?'<span class="due-badge due-ok">Acerto liquidado ✓</span>':'<span class="due-badge due-soon">Aguardando Pix</span>'}</div>
+        <h2 style="margin-bottom:4px">💬 Extrato de Acerto Mensal — WhatsApp &amp; Pix (${lab(ym)})</h2>
+        <div class="note" style="margin-bottom:8px">${pixDir}: <b style="font-size:16px;color:var(--text)">${brl(pixVal)}</b> ${acOk?'<span class="due-badge due-ok">Acerto liquidado ✓</span>':'<span class="due-badge due-soon">Aguardando Pix</span>'}</div>
+        <div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13px;display:grid;gap:4px">
+          <div style="display:flex;justify-content:space-between"><span>(+) Cartão (Indiv. Pedro + 50% Conj.)</span><b>${brl(acerto.cardPedro)}</b></div>
+          <div style="display:flex;justify-content:space-between"><span>(+) Contas pagas por Cristian (Carro / Casa / etc.)</span><b>${brl(acerto.offPedroDeve)}</b></div>
+          ${acerto.descontos>0?`<div style="display:flex;justify-content:space-between;color:var(--pos)"><span>(−) Descontos — pago/descontado p/ Pedro (${acerto.subItems.map(x=>esc(x.nome)).join(', ')})</span><b>−${brl(acerto.descontos)}</b></div>`:''}
+          <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:5px;margin-top:2px"><b>(=) Valor líquido do Pix</b><b style="font-size:14.5px">${brl(pixVal)}</b></div>
+          ${acerto.diretoPedroItems.length?`<div class="note" style="margin-top:2px">ℹ️ Pago direto pelo Pedro (não entra no Pix): ${acerto.diretoPedroItems.map(x=>`${esc(x.nome)} (${brl(x.valor)})`).join(' · ')}</div>`:''}
+        </div>
         <div class="acerto-actions">
           <button class="b wa" id="btn-copy-wa" data-act="copy-wa">📲 Copiar mensagem WhatsApp</button>
           <button class="b g" data-act="tog-wa-preview">${waPreviewOpen?'Ocultar prévia':'👁 Ver prévia'}</button>
-          ${pixCfg.chave?`<button class="b g" id="btn-copy-pix-key" data-act="copy-pix-key">🔑 Copiar Chave Pix</button>
-          <button class="b" id="btn-copy-pix-emv" data-act="copy-pix-emv" data-ym="${ym}" data-val="${totP.toFixed(2)}">💠 Pix Copia e Cola (${brl(totP)})</button>`:''}
-          <button class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${totP.toFixed(2)}" data-card="${payP.toFixed(2)}" data-off="${offsP.toFixed(2)}">${pix?'✎ Editar Pix':'💸 Registrar Pix'}</button>
+          ${pixCfg.chave&&acerto.liquido>0?`<button class="b g" id="btn-copy-pix-key" data-act="copy-pix-key">🔑 Copiar Chave Pix</button>
+          <button class="b" id="btn-copy-pix-emv" data-act="copy-pix-emv" data-ym="${ym}" data-val="${pixVal.toFixed(2)}">💠 Pix Copia e Cola (${brl(pixVal)})</button>`:''}
+          <button class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">${pix?'✎ Editar Pix':'💸 Registrar Pix'}</button>
           <button class="b g" data-act="tog-pix-cfg">${pixCfgOpen?'Fechar config. Pix':'⚙️ Configurar Pix'}</button>
         </div>
         ${waPreviewOpen?`<textarea id="wa-txt" class="wa-preview" readonly>${esc(waMsg)}</textarea>`:`<textarea id="wa-txt" hidden>${esc(waMsg)}</textarea>`}
@@ -1195,11 +1237,11 @@ function rMes(){
               <input data-pixcfg="cidade" value="${esc(pixCfg.cidade||'SAO PAULO')}" placeholder="Cidade (sem acento)" style="width:100%;text-align:left">
             </div>
           </div>
-          <div class="note" style="margin-top:6px">Com a chave salva, o botão <b>Pix Copia e Cola</b> gera o código EMV oficial já no valor exato de ${brl(totP)}.</div>
+          <div class="note" style="margin-top:6px">Com a chave salva, o botão <b>Pix Copia e Cola</b> gera o código EMV oficial já no valor líquido de ${brl(pixVal)}.</div>
         </div>`:`<div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px">
           <div class="note" style="margin-bottom:4px"><b>Chave Pix configurada (${esc(pixCfg.titular||'Cristian')}):</b></div>
           <code style="font-size:13px;word-break:break-all">${esc(pixCfg.chave)}</code>
-          <div class="note" style="margin-top:6px">Cidade BR Code: ${esc(pixCfg.cidade||'SAO PAULO')} · Valor do QR/EMV: <b>${brl(totP)}</b></div>
+          <div class="note" style="margin-top:6px">Cidade BR Code: ${esc(pixCfg.cidade||'SAO PAULO')} · Valor do QR/EMV: <b>${brl(pixVal)}</b></div>
         </div>`}
       </div>
     </div>
@@ -1914,11 +1956,13 @@ function rFora(){
   const conjDes=actDes.filter(o=>o.quem==='Conjunto').reduce((a,o)=>a+offV(o,ref),0);
   const indDes=fora-conjDes;
   const catOpts=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===(sel||'Outros')?'selected':''}>${esc(c)}</option>`).join('');
+  const pagoPorOpts=sel=>[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)']].map(([k,v])=>`<option value="${k}" ${(sel||'Cristian')===k?'selected':''}>${v}</option>`).join('');
   const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),ds=active&&!isRec?dueStatus(o,ref):null;return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':''}">
    <td class="l"><input class="d" data-f="nome" value="${esc(o.nome)}"></td>
    ${isRec?'':`<td class="l">${active?`<input type="checkbox" data-paid="${o.id}" data-ym="${ref}" ${ok?'checked':''} title="Marcar como pago em ${lab(ref)}">`:'–'}</td>`}
    ${isRec?'':`<td class="l"><select data-f="cat">${catOpts(o.cat)}</select></td>`}
    <td class="l"><select data-f="quem">${quemOpts(o.quem)}</select></td>
+   ${isRec?'':`<td class="l"><select data-f="pagoPor" title="De qual conta/salário sai o pagamento">${pagoPorOpts(o.pagoPor)}</select></td>`}
    <td><input type="number" step="0.01" data-f="valor" value="${o.valor}"></td>
    <td><div style="display:inline-flex;align-items:center;gap:5px"><input type="number" min="1" max="31" data-f="venc" value="${o.venc||''}" placeholder="dia" style="width:54px">${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:''}</div></td>
    <td class="l"><select data-f="freq"><option value="mensal" ${o.freq!=='anual'?'selected':''}>Mensal</option><option value="anual" ${o.freq==='anual'?'selected':''}>Anual</option></select></td>
@@ -1956,9 +2000,10 @@ function rFora(){
     <div class="bar" style="justify-content:space-between"><h2 style="margin:0">🧾 Despesas Fora do Cartão <span class="note">· ${brl(fora)} em ${lab(ref)} (${des.length} itens)</span></h2>
       <button class="b g" data-act="add-off" data-cat="Outros" data-kind="despesa">+ Adicionar Despesa</button>
     </div>
+    <div class="note" style="margin-bottom:8px">💡 <b>Dica de acerto:</b> em <b>Quem</b> indique de quem é a despesa (Cristian, Pedro ou Conjunto 50/50); em <b>Pago por</b> indique de qual conta/salário sai o dinheiro. Ex.: <i>SulAmérica</i> (Quem = Cristian, Pago por = Pedro) <b>desconta automaticamente</b> do Pix do Pedro; <i>Unimed</i> (Quem = Pedro, Pago por = Pedro) entra no orçamento dele sem entrar no Pix.</div>
     ${desGroups.length?`<div class="tw"><table>
-      <tr><th class="l">Nome</th><th class="l">Pago</th><th class="l">Categoria</th><th class="l">Quem</th><th>Valor</th><th>Venc.</th><th class="l">Freq.</th><th class="l">Início</th><th class="l">Fim</th><th>Parc.</th><th>Reaj. %</th><th></th><th></th></tr>
-      ${desGroups.map(g=>`<tr class="sec"><td colspan="13"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(g.c)} · ${brl(tot(g.l))} em ${lab(ref)}</span><button class="b g" data-act="add-off" data-cat="${esc(g.c)}" data-kind="despesa" style="padding:2px 8px;font-size:11px">+ ${esc(g.c)}</button></div></td></tr>${g.l.map(o=>row(o,false)).join('')}`).join('')}
+      <tr><th class="l">Nome</th><th class="l">Pago</th><th class="l">Categoria</th><th class="l">Quem</th><th class="l">Pago por</th><th>Valor</th><th>Venc.</th><th class="l">Freq.</th><th class="l">Início</th><th class="l">Fim</th><th>Parc.</th><th>Reaj. %</th><th></th><th></th></tr>
+      ${desGroups.map(g=>`<tr class="sec"><td colspan="14"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(g.c)} · ${brl(tot(g.l))} em ${lab(ref)}</span><button class="b g" data-act="add-off" data-cat="${esc(g.c)}" data-kind="despesa" style="padding:2px 8px;font-size:11px">+ ${esc(g.c)}</button></div></td></tr>${g.l.map(o=>row(o,false)).join('')}`).join('')}
     </table></div>`:'<div class="note">Nenhuma despesa fora do cartão cadastrada.</div>'}
   </div>`;
 }
@@ -3482,9 +3527,10 @@ function openQuickAdd(mode='cartao'){
       <label>Categoria</label><input id="qcat" list="qmcats" value="Sem categoria">
       <label>Fatura</label><input id="qfat" type="month" value="${S.settings.base}">
     </div>`:mode==='fora'?`<div class="qgrid">
-      <label>Nome</label><input id="qd" placeholder="Ex.: Condomínio, Luz, Pix">
+      <label>Nome</label><input id="qd" placeholder="Ex.: Condomínio, Luz, SulAmérica, Carro">
       <label>Valor (R$)</label><input id="qv" type="number" step="0.01" placeholder="0,00">
-      <label>Quem</label><select id="qq"><option value="Cristian" ${defQuem==='Cristian'?'selected':''}>Cristian (Individual 100%)</option><option value="Pedro" ${defQuem==='Pedro'?'selected':''}>Pedro (Individual 100%)</option><option value="Conjunto" ${defQuem==='Conjunto'?'selected':''}>Conjunto (50% / 50%)</option></select>
+      <label>De quem é</label><select id="qq"><option value="Cristian" ${defQuem==='Cristian'?'selected':''}>Cristian (Individual 100%)</option><option value="Pedro" ${defQuem==='Pedro'?'selected':''}>Pedro (Individual 100%)</option><option value="Conjunto" ${defQuem==='Conjunto'?'selected':''}>Conjunto (50% / 50%)</option></select>
+      <label>Pago por</label><select id="qppor"><option value="Cristian">Cristian (conta/cartão)</option><option value="Pedro">Pedro (conta/salário)</option><option value="Proprio">Cada um (não entra no Pix)</option></select>
       <label>Natureza</label><select id="qkind"><option value="despesa">Despesa</option><option value="receita">Receita</option></select>
       <label>Vencimento</label><input id="qvenc" type="number" min="1" max="31" placeholder="Dia (1–31)">
       <label>Categoria</label><input id="qcat" list="qmcats" value="Moradia">
@@ -3528,8 +3574,8 @@ function openQuickAdd(mode='cartao'){
       const o={id:Date.now(),data:new Date().toISOString().slice(0,10),desc,cur:np>1?1:null,tot:np>1?np:null,valor:val,tipo,cat,quem,cartao:'',fim:null,ativo:true,fatura:ym,rev:false};
       S.tx.push(o);remember(o);
     }else if(mode==='fora'){
-      const kind=qm.querySelector('#qkind').value,venc=+qm.querySelector('#qvenc').value||null;
-      S.off.push({id:Date.now(),nome:desc,quem,kind,valor:val,venc,inicio:ym,fim:null,cat:kind==='receita'?'Renda':cat,freq:'mensal'});
+      const kind=qm.querySelector('#qkind').value,venc=+qm.querySelector('#qvenc').value||null,pagoPor=qm.querySelector('#qppor')?.value||'Cristian';
+      S.off.push({id:Date.now(),nome:desc,quem,pagoPor:kind==='receita'?undefined:pagoPor,kind,valor:val,venc,inicio:ym,fim:null,cat:kind==='receita'?'Renda':cat,freq:'mensal'});
     }else{
       const fim=qm.querySelector('#qfim')?.value||null;
       (S.settings.varItems=S.settings.varItems||[]).push({id:Date.now(),nome:desc,quem,cat,valor:val,inicio:ym,fim,ativo:true});
