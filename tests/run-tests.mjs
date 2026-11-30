@@ -159,7 +159,7 @@ function test(name, fn) {
   }
 }
 
-console.log('\n=== Suite de Testes — Planejamento Financeiro (v26) ===\n');
+console.log('\n=== Suite de Testes — Planejamento Financeiro (v27) ===\n');
 
 // ---------------------------------------------------------------------------
 // 1. Parser de faturas (.xlsx), créditos negativos e cartão encerrado
@@ -608,7 +608,7 @@ test('11. Todas as 14 abas, o Guia Rápido e reset-welcome renderizam sem erros 
   assert.ok(outputs.mes.includes('hero-acerto'), 'aba mes deve renderizar hero-acerto');
   assert.ok(outputs.mes.includes('loan-strip'), 'aba mes deve renderizar loan-strip do financiamento');
   assert.ok(outputs.cartao.includes('iron-card') && outputs.cartao.includes('iron-card closed'), 'aba cartao deve renderizar Iron Cards ativo e encerrado');
-  assert.ok(outputs.fora.includes('loan-card') && outputs.fora.includes('💳 Cartão'), 'aba fora deve renderizar loan-card e badge Cartão');
+  assert.ok(outputs.fora.includes('loan-card') && outputs.fora.includes('icons.svg#credit-card') && outputs.fora.includes('Cartão'), 'aba fora deve renderizar loan-card e badge Cartão com ícone Lucide');
   assert.ok(outputs.geral.includes('horizon-grid'), 'aba geral deve renderizar horizon-grid (Curto/Médio/Longo Prazo)');
   assert.ok(outputs.__guide.includes('No cartão') && outputs.__guide.includes('5º dia útil'), 'guia modal atualizado');
   assert.equal(outputs.__resetTab, 'mes', 'reset-welcome deve navegar para aba mes');
@@ -915,17 +915,22 @@ test('16. Receita no último dia do mês anterior (salário do Pedro para pagar 
   assert.ok(res.htmlMes.includes('Últ. dia ant. (30/11)'), 'Resumo do Mês exibe 30/11 para o salário do Pedro em dez/26');
 });
 
-test('17. Design System Quiet Luxury (Warm Dark Mode) + Hero Card e Sliders em tempo real na Amortização', () => {
+test('17. Design System Editorial v27 (Opção A Verde Abeto + Lucide sem emojis + Login Split-Screen + Card do Veículo)', () => {
   const { ctx } = createAppContext();
   const cssSrc = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const iconsSrc = fs.readFileSync(path.join(ROOT, 'icons.svg'), 'utf8');
   const screenCss = cssSrc.split('@media print')[0];
   assert.ok(screenCss.includes('#121A2B'), 'background principal Oxford derivado #121A2B');
-  assert.ok(screenCss.includes('#CE8A39'), 'destaque primário Bronze #CE8A39');
+  assert.ok(screenCss.includes('#1F6F5C') && screenCss.includes('#4FB89A'), 'destaque principal Verde Abeto / Esmeralda Profundo');
+  assert.ok(screenCss.includes('#CE8A39'), 'Bronze mantido apenas como detalhe metálico');
   assert.ok(screenCss.includes('#F7F1E5'), 'texto principal off-white quente #F7F1E5');
-  assert.ok(screenCss.includes('#D3C7AD'), 'texto secundário Areia #D3C7AD');
   assert.ok(screenCss.includes('backdrop-filter:blur(12px)'), 'glassmorphism sutil nos cards');
   assert.ok(screenCss.includes('tabular-nums'), 'alinhamento tabular-nums global');
   assert.ok(!/#000000|#ffffff/i.test(screenCss), 'sem preto puro (#000000) ou branco puro (#FFFFFF) na UI de tela');
+  assert.ok(!/\p{Extended_Pictographic}/u.test(htmlSrc), 'index.html livre de emojis');
+  assert.ok(!/\p{Extended_Pictographic}/u.test(APP_SRC), 'app.js livre de emojis');
+  assert.ok(iconsSrc.includes('id="wallet"') && iconsSrc.includes('id="car"') && iconsSrc.includes('id="camera"'), 'sprite local Lucide icons.svg presente');
 
   const res = vm.runInContext(`
     S = mig({
@@ -933,12 +938,15 @@ test('17. Design System Quiet Luxury (Warm Dark Mode) + Hero Card e Sliders em t
       tx: [],
       off: [
         { id: 901, nome: 'Financiamento Nissan Kicks', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2378.59, venc: 26, inicio: '2026-01', fim: '2029-12', np: 48, cat: 'Transporte', freq: 'mensal',
-          contrato: { taxaMensal: 1.59, valorFinanciado: 79066.01, seguroPrestamista: { premioTotal: 4728.05, restituicaoQuitacaoAntecipada: true } } }
+          contrato: { taxaMensal: 1.59, valorFinanciado: 79066.01, veiculo: 'Nissan Kicks SL 1.6', seguroPrestamista: { premioTotal: 4728.05, restituicaoQuitacaoAntecipada: true } } }
       ],
       paid: {},
       settings: { base: '2026-12', horizon: 12 },
       extras: { amort: { offId: '901', simTipo: 'parcelas', qtdParc: 1, ordemParc: 'ultimas', saldo: 67638, pmt: 2378.59, meses: 37, jurosMes: 1.59, aporteExtra: 0, modo: 'prazo' } }
     });
+    tab = 'fora';
+    render();
+    const htmlFora = document.getElementById('main').innerHTML;
     tab = 'cen';
     cenMode = 'amort';
     render();
@@ -951,10 +959,14 @@ test('17. Design System Quiet Luxury (Warm Dark Mode) + Hero Card e Sliders em t
     const htmlVal = document.getElementById('main').innerHTML;
     act({ dataset: { act: 'amort-add-val', delta: '1000' }, closest: () => null });
     const extraAfterAdd = S.extras.amort.aporteExtra;
+    loginScreen('');
+    const htmlLogin = document.getElementById('main').innerHTML;
     ({
       darkTheme: THEME_VARS.dark,
+      htmlFora,
       htmlParc,
       htmlVal,
+      htmlLogin,
       qtdAfterAdd,
       qtdAfterLive,
       extraAfterAdd
@@ -962,10 +974,14 @@ test('17. Design System Quiet Luxury (Warm Dark Mode) + Hero Card e Sliders em t
   `, ctx);
 
   assert.equal(res.darkTheme['--bg'], '#121A2B');
-  assert.equal(res.darkTheme['--accent'], '#CE8A39');
+  assert.equal(res.darkTheme['--accent'], '#4FB89A');
+  assert.equal(res.darkTheme['--pos'], '#7FD1B0');
+  assert.equal(res.darkTheme['--bronze'], '#CE8A39');
   assert.equal(res.darkTheme['--text'], '#F7F1E5');
+  assert.ok(res.htmlFora.includes('loan-media') && res.htmlFora.includes('Foto do veículo'), 'Card do veículo exibe cabeçalho visual editorial e upload privado de foto');
+  assert.ok(res.htmlLogin.includes('login-split') && res.htmlLogin.includes('login-cover-direct'), 'Tela de login usa layout split-screen com suporte a foto de capa');
   assert.ok(res.htmlParc.includes('amort-hero') && res.htmlParc.includes('Saldo Devedor Atual') && res.htmlParc.includes('Progresso da Quitação') && res.htmlParc.includes('Próxima Parcela'), 'Hero Card da amortização exibido');
-  assert.ok(res.htmlParc.includes('lux-slider') && res.htmlParc.includes('+ 1 Parcela') && res.htmlParc.includes('+ 3 Parcelas'), 'slider Bronze e atalhos de parcelas presentes');
+  assert.ok(res.htmlParc.includes('lux-slider') && res.htmlParc.includes('+ 1 Parcela') && res.htmlParc.includes('+ 3 Parcelas'), 'slider e atalhos de parcelas presentes');
   assert.equal(res.qtdAfterAdd, 4, '+ 3 Parcelas incrementa de 1 para 4');
   assert.equal(res.qtdAfterLive, 6, 'syncAmortLive atualiza qtdParc em tempo real');
   assert.ok(res.htmlVal.includes('lux-slider') && res.htmlVal.includes('+ R$ 1.000') && res.htmlVal.includes('+ R$ 5.000'), 'slider e atalhos de valor presentes no modo valor');

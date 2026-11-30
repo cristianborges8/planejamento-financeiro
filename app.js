@@ -3,7 +3,7 @@ const KEY='planejamento-financeiro-v1',SNAP_KEY='planejamento-financeiro-snaps-v
 const TIPOS={parcelada:'Parcelada',fixa:'Fixa',assinatura_mensal:'Assinatura mensal',assinatura_anual:'Assinatura anual',variavel:'Variável',ignorar:'Ignorar'};
 const GROUP={parcelada:'parcelas',fixa:'fixas',assinatura_mensal:'assinaturas',assinatura_anual:'assinaturas',variavel:'variaveis'};
 const GLAB={parcelas:'Parcelas',fixas:'Despesas fixas',assinaturas:'Assinaturas',variaveis:'Variáveis / Opcionais'};
-const GCOL={parcelas:'#CE8A39',fixas:'#D3C7AD',assinaturas:'#A34617',variaveis:'#6B6751'};
+const GCOL={parcelas:'#1F6F5C',fixas:'#4FB89A',assinaturas:'#CE8A39',variaveis:'#D46A3B'};
 const PEOPLE=['Cristian','Pedro','Conjunto'];
 const MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const DEFAULT_VAR_ITEMS=[
@@ -325,9 +325,53 @@ function compute(n){
   });
 }
 
+const ic=(name,cls='ico-sm')=>`<svg class="ico ${cls}" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+const dot=q=>`<span class="dot dot-${q==='Pedro'?'p':q==='Conjunto'?'j':'c'}" aria-hidden="true"></span>`;
+const CAR_LINE_ART=`<svg class="loan-media-art" viewBox="0 0 320 120" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M24 84h24m162 0h64m18-8v-14c0-5-3-9-8-10l-34-8-34-22c-6-4-14-6-22-6h-66c-12 0-24 5-32 14l-18 18-32 7c-7 2-12 8-12 15v10c0 2 2 4 4 4h10"/>
+  <path d="M98 48h114m-56-24v24m-48 0 14-18c4-4 9-6 15-6h48"/>
+  <circle cx="84" cy="84" r="19"/><circle cx="84" cy="84" r="9"/>
+  <circle cx="236" cy="84" r="19"/><circle cx="236" cy="84" r="9"/>
+  <path d="M103 84h114M40 66h14M276 62h12"/>
+</svg>`;
+const LOGIN_LINE_ART=`<svg class="login-art" viewBox="0 0 280 150" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M18 128h244"/>
+  <path d="M36 128V68l42-24 42 24v60"/>
+  <path d="M138 128V48l50-22 50 22v80"/>
+  <path d="M62 128V98h32v30M172 128V84h32v44M164 62h12m24 0h12"/>
+  <circle cx="222" cy="24" r="10" stroke="#CE8A39" stroke-opacity=".7"/>
+</svg>`;
+function emptyState(kind,title,sub){
+  const art={
+    inbox:`<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="18" width="56" height="44" rx="8"/><path d="M12 44h16l5 7h14l5-7h16"/><path d="M40 26v13m-5-5 5 5 5-5"/></svg>`,
+    target:`<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="40" cy="40" r="26"/><circle cx="40" cy="40" r="16"/><circle cx="40" cy="40" r="6"/><path d="M56 24 42 38"/></svg>`,
+    search:`<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="36" cy="36" r="18"/><path d="m50 50 16 16"/><path d="M29 36h14"/></svg>`
+  }[kind]||`<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="48" height="48" rx="10"/><path d="M28 40h24"/></svg>`;
+  return `<div class="empty-state">${art}<b>${esc(title)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>`;
+}
+function compressImageFile(file,maxW=1000,quality=0.82){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onerror=()=>reject(new Error('Falha ao ler imagem'));
+    r.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error('Imagem inválida'));
+      img.onload=()=>{
+        const sc=Math.min(1,maxW/Math.max(img.width,img.height));
+        const w=Math.round(img.width*sc),h=Math.round(img.height*sc);
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        const ctx=cv.getContext('2d');ctx.drawImage(img,0,0,w,h);
+        resolve(cv.toDataURL('image/jpeg',quality));
+      };
+      img.src=r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
 const THEME_VARS={
-  light:{'--bg':'#F4EFE6','--surface':'rgba(252,249,243,.84)','--surface-solid':'#FCF9F3','--surface-2':'#EFE9DC','--line':'rgba(26,37,61,.12)','--text':'#1A253D','--muted':'#5E677A','--accent':'#B57428','--accent-soft':'rgba(206,138,57,.13)','--petrol-dark':'#1A253D','--neg':'#A34617','--pos':'#5B5743','--row-hover':'rgba(206,138,57,.055)','--hdr-bg':'rgba(244,239,230,.85)'},
-  dark:{'--bg':'#121A2B','--surface':'rgba(26,37,61,.64)','--surface-solid':'#1A253D','--surface-2':'rgba(40,55,74,.56)','--line':'rgba(211,199,173,.12)','--text':'#F7F1E5','--muted':'rgba(211,199,173,.74)','--accent':'#CE8A39','--accent-soft':'rgba(206,138,57,.15)','--petrol-dark':'#FFEAC5','--neg':'#D46A3B','--pos':'#A29D7D','--row-hover':'rgba(211,199,173,.055)','--hdr-bg':'rgba(18,26,43,.82)'}
+  light:{'--bg':'#F4EFE6','--surface':'rgba(252,249,243,.86)','--surface-solid':'#FCF9F3','--surface-2':'#EFE9DC','--line':'rgba(26,37,61,.11)','--text':'#1A253D','--muted':'#5E677A','--accent':'#1F6F5C','--accent-fill':'#1F6F5C','--accent-soft':'rgba(31,111,92,.11)','--bronze':'#B57428','--petrol-dark':'#1A253D','--neg':'#A34617','--pos':'#1B7A5E','--row-hover':'rgba(31,111,92,.045)','--hdr-bg':'rgba(244,239,230,.86)'},
+  dark:{'--bg':'#121A2B','--surface':'rgba(26,37,61,.64)','--surface-solid':'#1A253D','--surface-2':'rgba(40,55,74,.54)','--line':'rgba(211,199,173,.11)','--text':'#F7F1E5','--muted':'rgba(211,199,173,.72)','--accent':'#4FB89A','--accent-fill':'#1F6F5C','--accent-soft':'rgba(79,184,154,.13)','--bronze':'#CE8A39','--petrol-dark':'#F7F1E5','--neg':'#D46A3B','--pos':'#7FD1B0','--row-hover':'rgba(211,199,173,.05)','--hdr-bg':'rgba(18,26,43,.84)'}
 };
 function applyTheme(t){
   const mode=t==='light'?'light':'dark';
@@ -336,11 +380,11 @@ function applyTheme(t){
   Object.entries(THEME_VARS[mode]).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   localStorage.setItem('pf-theme',mode);
   const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#121A2B':'#F4EFE6');
-  const btn=document.getElementById('theme-btn');if(btn)btn.innerHTML=mode==='dark'?'<span class="ico">☀️</span><span class="lbl"> Claro</span>':'<span class="ico">🌙</span><span class="lbl"> Escuro</span>';
+  const btn=document.getElementById('theme-btn');if(btn)btn.innerHTML=mode==='dark'?`<span class="ico-wrap">${ic('sun')}</span><span class="lbl">Claro</span>`:`<span class="ico-wrap">${ic('moon')}</span><span class="lbl">Escuro</span>`;
   if(window.Chart){
     Chart.defaults.font.family='"Plus Jakarta Sans",Inter,-apple-system,Segoe UI,sans-serif';
-    Chart.defaults.color=mode==='dark'?'rgba(211,199,173,.78)':'#5E677A';
-    Chart.defaults.borderColor=mode==='dark'?'rgba(211,199,173,.12)':'rgba(26,37,61,.10)';
+    Chart.defaults.color=mode==='dark'?'rgba(211,199,173,.76)':'#5E677A';
+    Chart.defaults.borderColor=mode==='dark'?'rgba(211,199,173,.11)':'rgba(26,37,61,.10)';
     Chart.defaults.plugins.legend.labels.usePointStyle=true;
     Chart.defaults.elements.bar.borderRadius=5;
   }
@@ -389,7 +433,7 @@ const TAB_HINTS={
   projetos:['Projetos de Vida','Metas de Imóvel (com FGTS conjunto), Carro e Viagens com previsão de conclusão (ETA).'],
   metas:['Metas & Reserva','Limites mensais por categoria (cartão + fora do cartão) com alertas em 80% e 100%, mais reserva de emergência.'],
   lanc:['Todos os Lançamentos','Filtre por cartão, pessoa ou categoria e edite em lote quem paga cada compra (Cristian, Pedro ou Conjunto 50/50).'],
-  hist:['Histórico & Inflação','Faturas fechadas 🔒, inflação pessoal ano a ano e linha do tempo de alterações do casal.'],
+  hist:['Histórico & Inflação','Faturas fechadas <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg>, inflação pessoal ano a ano e linha do tempo de alterações do casal.'],
   planos:['Investimentos & FGTS','Aportes mensais programados, saques do FGTS e compras futuras parceladas.'],
   cen:['Simuladores','Teste cenários de fluxo, quitação/amortização de financiamentos e Independência Financeira (FIRE).'],
   irpf:['Dossiê IRPF & Conciliação Fiscal','Comprovação anual das transferências (Decred / e-Financeira), deduções por CPF e saldos em 31/12.'],
@@ -397,16 +441,16 @@ const TAB_HINTS={
 };
 const REF_TIP='Referência por data de pagamento/vencimento: cada mês reúne a fatura paga neste mês (mesmo de compras do mês anterior, ex.: compras de nov pagas em 07/dez) + todas as contas com vencimento até o fim do mês, além das receitas usadas para pagá-las (ex.: salário no último dia do mês anterior via "Últ. dia (mês ant.)" + 5º dia útil).';
 const infoTip=(txt=REF_TIP)=>`<span class="info-tip" tabindex="0" title="${esc(txt)}" aria-label="${esc(txt)}">ⓘ</span>`;
-const tabHint=t=>TAB_HINTS[t]?`<div class="tab-hint no-print"><div><span class="tab-title">${TAB_HINTS[t][0]}</span><span>${TAB_HINTS[t][1]}</span></div><button class="b g" type="button" data-act="open-guide" style="padding:4px 10px;font-size:12px;white-space:nowrap">❓ Como usar</button></div>`:'';
+const tabHint=t=>TAB_HINTS[t]?`<div class="tab-hint no-print"><div><span class="tab-title">${TAB_HINTS[t][0]}</span><span>${TAB_HINTS[t][1]}</span></div><button class="b g" type="button" data-act="open-guide" style="padding:4px 10px;font-size:12px;white-space:nowrap">${ic('help-circle','ico-xs')} Como usar</button></div>`:'';
 function welcomeBanner(){
   if(localStorage.getItem('pf-onboard-seen')==='1')return '';
   return `<div class="welcome-banner no-print" id="welcome-banner">
     <div style="flex:1;min-width:220px">
-      <b style="font-size:14.5px;color:var(--petrol-dark)">👋 Bem-vindo ao Portal Financeiro (Cristian & Pedro)</b>
+      <b style="font-size:14.5px;color:var(--petrol-dark)"> Bem-vindo ao Portal Financeiro (Cristian & Pedro)</b>
       <div class="note" style="margin:3px 0 0">Em 1 minuto você entende o rateio (100% vs 50/50), os descontos no acerto, os cartões ativos/encerrados e o mapa do portal.</div>
     </div>
     <div class="bar" style="margin:0">
-      <button class="b" type="button" data-act="open-guide">📖 Abrir Guia Rápido</button>
+      <button class="b" type="button" data-act="open-guide"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#book-open"/></svg> Abrir Guia Rápido</button>
       <button class="b g" type="button" data-act="dismiss-welcome">Entendi, ocultar</button>
     </div>
   </div>`;
@@ -414,37 +458,37 @@ function welcomeBanner(){
 function openGuideModal(){
   const qm=document.getElementById('qmodal');if(!qm)return;
   const mapItems=[
-    ['mes','🏠 Resumo do Mês','Valor exato do Pix (com descontos), WhatsApp, alertas de vencimento e barra do financiamento.'],
-    ['cartao','💳 Cartões & Parcelas','Visão por cartão (ativo e encerrado), parcelas futuras e estimativas opcionais.'],
-    ['fora','🧾 Contas & Fixas','Salários (5º dia útil / último dia), financiamento do carro, contas da casa e itens no cartão.'],
-    ['imp','📥 Importar / Revisar','Subir fatura Itaú (.xlsx) com conferência de totais ou extrato bancário/Pix (.ofx / .csv).'],
-    ['geral','📅 Previsão & Meses','Cards de Curto (3m), Médio (12m) e Longo Prazo + evolução mês a mês.'],
-    ['fluxo','💰 Fluxo & Patrimônio','Saldo acumulado em conta, sobra do mês e evolução do FGTS do casal.'],
-    ['projetos','🎯 Projetos de Vida','Metas de Imóvel (com FGTS conjunto), Carro e Viagens com ETA.'],
-    ['metas','🛡️ Metas & Reserva','Tetos mensais por categoria e cobertura da Reserva de Emergência.'],
-    ['lanc','🔎 Todos Lançamentos','Filtrar por cartão ou pessoa e editar compras da fatura em lote.'],
-    ['hist','📈 Histórico & Inflação','Faturas fechadas 🔒, inflação pessoal e auditoria de alterações.'],
-    ['cen','🧪 Simuladores','Simular quitação/amortização do carro, cenários de fluxo e FIRE.'],
-    ['irpf','📑 Dossiê IRPF','Conciliação fiscal anual, texto pronto p/ Receita e deduções por CPF.']
+    ['mes','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#home"/></svg> Resumo do Mês','Valor exato do Pix (com descontos), WhatsApp, alertas de vencimento e barra do financiamento.'],
+    ['cartao','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Cartões & Parcelas','Visão por cartão (ativo e encerrado), parcelas futuras e estimativas opcionais.'],
+    ['fora','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#receipt"/></svg> Contas & Fixas','Salários (5º dia útil / último dia), financiamento do carro, contas da casa e itens no cartão.'],
+    ['imp','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#inbox"/></svg> Importar / Revisar','Subir fatura Itaú (.xlsx) com conferência de totais ou extrato bancário/Pix (.ofx / .csv).'],
+    ['geral','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Previsão & Meses','Cards de Curto (3m), Médio (12m) e Longo Prazo + evolução mês a mês.'],
+    ['fluxo','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Fluxo & Patrimônio','Saldo acumulado em conta, sobra do mês e evolução do FGTS do casal.'],
+    ['projetos','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#target"/></svg> Projetos de Vida','Metas de Imóvel (com FGTS conjunto), Carro e Viagens com ETA.'],
+    ['metas','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#shield"/></svg> Metas & Reserva','Tetos mensais por categoria e cobertura da Reserva de Emergência.'],
+    ['lanc','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#search"/></svg> Todos Lançamentos','Filtrar por cartão ou pessoa e editar compras da fatura em lote.'],
+    ['hist','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#trending-up"/></svg> Histórico & Inflação','Faturas fechadas <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg>, inflação pessoal e auditoria de alterações.'],
+    ['cen','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#sliders"/></svg> Simuladores','Simular quitação/amortização do carro, cenários de fluxo e FIRE.'],
+    ['irpf','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#file-text"/></svg> Dossiê IRPF','Conciliação fiscal anual, texto pronto p/ Receita e deduções por CPF.']
   ];
   qm.hidden=false;
   qm.innerHTML=`<div class="qbox qbox-wide">
     <div class="bar" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">📖 Guia Rápido do Portal — Cristian & Pedro</h2>
+      <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#book-open"/></svg> Guia Rápido do Portal — Cristian & Pedro</h2>
       <button class="b g" type="button" id="guide-close" style="padding:4px 10px">✕ Fechar</button>
     </div>
     <div class="guide-sec">
       <h3>1. A Regra de Ouro (Rateio & Quem Pagou)</h3>
       <div class="guide-grid">
-        <div class="guide-card" style="border-top:3px solid #CE8A39"><b>🟡 Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
-        <div class="guide-card" style="border-top:3px solid #A34617"><b>🟠 Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> entra 100% na conta do Pedro.</div>
-        <div class="guide-card" style="border-top:3px solid #6B6751"><b>🫒 Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas da casa divididos exatamente meio a meio.</div>
+        <div class="guide-card" style="border-top:3px solid var(--accent)"><b>${dot('Cristian')} Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
+        <div class="guide-card" style="border-top:3px solid var(--neg)"><b>${dot('Pedro')} Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> entra 100% na conta do Pedro.</div>
+        <div class="guide-card" style="border-top:3px solid var(--bronze)"><b>${dot('Conjunto')} Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas da casa divididos exatamente meio a meio.</div>
       </div>
       <div class="guide-card" style="margin-top:8px">
-        <b>💸 Como funcionam os descontos e itens no cartão (campo "Pago por"):</b>
+        <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#banknote"/></svg> Como funcionam os descontos e itens no cartão (campo "Pago por"):</b>
         • <b>Cristian / Pedro (conta/salário):</b> se Pedro paga algo do Cristian (ex.: SulAmérica descontado no salário dele), o valor é <b>descontado automaticamente</b> do Pix.<br>
         • <b>Cada um (s/ acerto):</b> contas que cada um paga sozinho (ex.: Unimed do Pedro) entram no orçamento da pessoa, mas <b>não entram no Pix</b>.<br>
-        • <b>💳 No cartão (já na fatura):</b> para manter contas importantes visíveis em <i>Contas & Fixas</i> (ex.: Seguro do carro, Internet, PUC) <b>sem somar em dobro</b>.
+        • <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> No cartão (já na fatura):</b> para manter contas importantes visíveis em <i>Contas & Fixas</i> (ex.: Seguro do carro, Internet, PUC) <b>sem somar em dobro</b>.
       </div>
     </div>
     <div class="guide-sec">
@@ -453,7 +497,7 @@ function openGuideModal(){
         <div class="guide-step"><span class="guide-num">1</span><div><b>Importar faturas:</b> em <i>Importar / Revisar</i>, suba o <code>.xlsx</code> do cartão principal (ou encerrado), confira se a diferença deu <b>R$ 0,00</b> e valide os itens novos.</div></div>
         <div class="guide-step"><span class="guide-num">2</span><div><b>Conferir contas & carro:</b> em <i>Contas & Fixas</i> (ou no painel do <i>Resumo do Mês</i>), acompanhe vencimentos, salários (5º dia útil / último dia) e parcelas do financiamento.</div></div>
         <div class="guide-step"><span class="guide-num">3</span><div><b>Fazer o acerto:</b> no <i>Resumo do Mês</i>, veja o cálculo detalhado (Cartão + Contas − Descontos), copie o <b>WhatsApp</b> ou o <b>Pix Copia e Cola</b> e marque <b>Acerto ok ✓</b>.</div></div>
-        <div class="guide-step"><span class="guide-num">4</span><div><b>Encerrar o mês:</b> clique em <b>🔒 Encerrar Mês</b> no <i>Resumo do Mês</i> para congelar os números oficiais no histórico e no IRPF.</div></div>
+        <div class="guide-step"><span class="guide-num">4</span><div><b>Encerrar o mês:</b> clique em <b><svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg> Encerrar Mês</b> no <i>Resumo do Mês</i> para congelar os números oficiais no histórico e no IRPF.</div></div>
       </div>
     </div>
     <div class="guide-sec">
@@ -498,7 +542,7 @@ function render(){
   const mt=S.meta||{},fd=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   document.getElementById('meta').textContent=(mt.lastImport?`Última importação: fatura ${lab(mt.lastImport.fatura)} em ${fd(mt.lastImport.at)}`:'Nenhuma importação ainda')+(mt.updatedAt?` · Atualizado em ${fd(mt.updatedAt)}${mt.updatedBy?` por ${mt.updatedBy}`:''}`:'');
   const impBtn=document.querySelector('[data-tab=imp]');
-  if(impBtn)impBtn.textContent='📥 Importar / Revisar'+(nr?` (${nr})`:'');
+  if(impBtn)impBtn.innerHTML=`${ic('inbox','')}<span>Importar / Revisar${nr?` (${nr})`:''}</span>`;
   const mobImp=document.querySelector('#mob-nav [data-mtab=imp] small');
   if(mobImp)mobImp.textContent=nr?`Import (${nr})`:'Importar';
   updateMobBar();
@@ -561,16 +605,16 @@ function dueAlertsPanel(ym,alwaysShow=false){
     const wNext=later.filter(x=>x.st.effDay>endThis&&x.st.effDay<=endNext);
     const wRest=later.filter(x=>x.st.effDay>endNext);
     weekBuckets=[
-      {title:`📅 Ainda esta semana (até dia ${endThis})`,items:wThis},
-      {title:`📆 Próxima semana (dias ${Math.min(dim,endThis+1)}–${endNext})`,items:wNext},
-      {title:`🗓️ Mais adiante no mês (após dia ${endNext})`,items:wRest}
+      {title:`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Ainda esta semana (até dia ${endThis})`,items:wThis},
+      {title:`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Próxima semana (dias ${Math.min(dim,endThis+1)}–${endNext})`,items:wNext},
+      {title:`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Mais adiante no mês (após dia ${endNext})`,items:wRest}
     ].filter(b=>b.items.length);
   }else{
     weekBuckets=[
-      {title:'📅 1ª semana (dias 1–7)',items:later.filter(x=>x.st.effDay<=7)},
-      {title:'📆 2ª semana (dias 8–14)',items:later.filter(x=>x.st.effDay>=8&&x.st.effDay<=14)},
-      {title:'🗓️ 3ª semana (dias 15–21)',items:later.filter(x=>x.st.effDay>=15&&x.st.effDay<=21)},
-      {title:`🗓️ 4ª/5ª semana (dias 22–${dim})`,items:later.filter(x=>x.st.effDay>=22)}
+      {title:'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> 1ª semana (dias 1–7)',items:later.filter(x=>x.st.effDay<=7)},
+      {title:'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> 2ª semana (dias 8–14)',items:later.filter(x=>x.st.effDay>=8&&x.st.effDay<=14)},
+      {title:'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> 3ª semana (dias 15–21)',items:later.filter(x=>x.st.effDay>=15&&x.st.effDay<=21)},
+      {title:`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> 4ª/5ª semana (dias 22–${dim})`,items:later.filter(x=>x.st.effDay>=22)}
     ].filter(b=>b.items.length);
   }
   const sumVals=arr=>arr.reduce((a,x)=>a+x.val,0);
@@ -596,7 +640,7 @@ function dueAlertsPanel(ym,alwaysShow=false){
   }
   return `<div class="panel ${panelCls}">
     <div class="bar" style="justify-content:space-between;margin-bottom:${urgent.length||later.length?'6':'0'}px">
-      <h2 style="margin:0">⏰ Central de Contas a Vencer — ${lab(ym)}</h2>
+      <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clock"/></svg> Central de Contas a Vencer — ${lab(ym)}</h2>
       <div class="bar" style="margin:0">
         ${nOver?`<span class="due-badge due-over">${nOver} vencida(s)</span>`:''}
         ${nSoon?`<span class="due-badge due-soon">${nSoon} vence(m) em até 5 dias (${brl(totUrg)})</span>`:''}
@@ -607,7 +651,7 @@ function dueAlertsPanel(ym,alwaysShow=false){
     ${weekSummaryPills}
     ${urgent.length?`<div class="due-list">${urgent.map(itemHtml).join('')}</div>`:''}
     ${later.length?(alwaysShow?`<div style="margin-top:8px">${timelineHtml}</div>`:`<details style="margin-top:8px"><summary class="note" style="cursor:pointer;font-weight:600">Linha do tempo semanal: ver +${later.length} conta(s) a vencer no mês (${brl(totLater)})</summary>${timelineHtml}</details>`):''}
-    ${noVenc.length&&alwaysShow?`<div class="note" style="margin-top:6px">💡 ${noVenc.length} conta(s) sem dia de vencimento preenchido (preencha a coluna <b>Venc.</b> abaixo para receber alertas de 5 dias e posicionar na linha do tempo).</div>`:''}
+    ${noVenc.length&&alwaysShow?`<div class="note" style="margin-top:6px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#lightbulb"/></svg> ${noVenc.length} conta(s) sem dia de vencimento preenchido (preencha a coluna <b>Venc.</b> abaixo para receber alertas de 5 dias e posicionar na linha do tempo).</div>`:''}
   </div>`;
 }
 function openPixModal(ym,calcTotal,calcCard=0,calcOff=0){
@@ -619,7 +663,7 @@ function openPixModal(ym,calcTotal,calcCard=0,calcOff=0){
   const defObs=(ex&&ex.obs)||'';
   qm.hidden=false;
   qm.innerHTML=`<div class="qbox" style="max-width:460px">
-    <h2>💸 Registrar Pix de Acerto — ${lab(ym)}</h2>
+    <h2><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#banknote"/></svg> Registrar Pix de Acerto — ${lab(ym)}</h2>
     <div class="note" style="margin-bottom:10px">
       Parte calculada do Pedro neste mês: <b>${brl(calcTotal)}</b>
       ${(calcCard||calcOff)?` <br><small>(Cartão: ${brl(calcCard)} + Fora do cartão: ${brl(calcOff)})</small>`:''}
@@ -780,7 +824,7 @@ function buildWhatsAppAcerto(ym,ctx){
   const restSum=rest.reduce((a,x)=>a+x.part,0);
   const dir=ac.liquido>=0?`Pedro → ${cfg.titular||'Cristian'}`:`${cfg.titular||'Cristian'} → Pedro`;
   const lines=[
-    `💸 *Acerto Financeiro — ${lab(ym)}*${ctx.frozen?' (Fechamento Oficial 🔒)':''}`,
+    `<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#banknote"/></svg> *Acerto Financeiro — ${lab(ym)}*${ctx.frozen?' (Fechamento Oficial <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg>)':''}`,
     ``,
     `*Valor líquido do Pix (${dir}): ${brl(Math.abs(ac.liquido))}*`,
     `• (+) Cartão (Indiv. Pedro + 50% Conj.): ${brl(ac.cardPedro)}`,
@@ -789,21 +833,21 @@ function buildWhatsAppAcerto(ym,ctx){
   if(ac.descontos>0)lines.push(`• (−) Descontos / Pago p/ Pedro: −${brl(ac.descontos)}`);
   lines.push(``);
   if(ac.subItems.length){
-    lines.push(`➖ *Descontos abatidos no acerto:*`);
+ lines.push(` *Descontos abatidos no acerto:*`);
     ac.subItems.forEach(x=>lines.push(`- ${x.nome} (${x.tag}): −${brl(x.valor)}`));
     lines.push(``);
   }
   if(top.length){
-    lines.push(`📋 *Principais itens somados:*`);
+ lines.push(` *Principais itens somados:*`);
     top.forEach(x=>lines.push(`- ${x.nome} (${x.tag}): ${brl(x.part)}`));
     if(rest.length)lines.push(`- +${rest.length} outros itens: ${brl(restSum)}`);
     lines.push(``);
   }
   if(ac.diretoPedroItems.length){
-    lines.push(`ℹ️ _Fora do Pix (pago direto p/ Pedro): ${ac.diretoPedroItems.map(x=>`${x.nome} ${brl(x.valor)}`).join(', ')}_`);
+ lines.push(` _Fora do Pix (pago direto p/ Pedro): ${ac.diretoPedroItems.map(x=>`${x.nome} ${brl(x.valor)}`).join(', ')}_`);
   }
-  if(cfg.chave&&ac.liquido>0)lines.push(`🔑 *Chave Pix (${cfg.titular||'Cristian'}):* ${cfg.chave}`);
-  if(pix)lines.push(`✅ _Acerto registrado: ${brl(pix.valor)} em ${fmtDateBR(pix.data)}${pix.codigo?' (Ref: '+pix.codigo+')':''}_`);
+  if(cfg.chave&&ac.liquido>0)lines.push(`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#key"/></svg> *Chave Pix (${cfg.titular||'Cristian'}):* ${cfg.chave}`);
+  if(pix)lines.push(`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#check-circle"/></svg> _Acerto registrado: ${brl(pix.valor)} em ${fmtDateBR(pix.data)}${pix.codigo?' (Ref: '+pix.codigo+')':''}_`);
   return lines.join('\n').trim();
 }
 
@@ -890,7 +934,7 @@ function buildItemMatrix(RRows){
     if(S.settings.includeVar){
       (S.settings.varItems||[]).filter(v=>v.quem===q&&v.ativo&&v.valor>0).forEach(v=>{
         const vals=Ms.map(ym=>ym>base&&vItemActive(v,ym)?v.valor:0);
-        if(sumArr(vals)>0)groups[q].push({nome:`📌 ${v.nome}`,cat:v.cat||'Estimativa',orig:`Estimativa futura${v.fim?` (até ${lab(v.fim)})`:''}`,vals,tot:sumArr(vals),prio:4});
+ if(sumArr(vals)>0)groups[q].push({nome:` ${v.nome}`,cat:v.cat||'Estimativa',orig:`Estimativa futura${v.fim?` (até ${lab(v.fim)})`:''}`,vals,tot:sumArr(vals),prio:4});
       });
     }
     // D. Planos (compras e investimentos) e Projetos de Vida
@@ -898,19 +942,19 @@ function buildItemMatrix(RRows){
       E.compras.filter(c=>c.quem===q).forEach(c=>{
         const np=Math.max(1,c.np||1);
         const vals=Ms.map(ym=>{if(ym<base)return 0;const d=diffM(c.mes,ym);return d>=0&&d<np?c.valor/np:0});
-        if(sumArr(vals)>0)groups[q].push({nome:`📋 ${c.nome}`,cat:'Plano',orig:`Compra planejada (${np}x)`,vals,tot:sumArr(vals),prio:5});
+ if(sumArr(vals)>0)groups[q].push({nome:` ${c.nome}`,cat:'Plano',orig:`Compra planejada (${np}x)`,vals,tot:sumArr(vals),prio:5});
       });
       E.inv.filter(i=>i.quem===q).forEach(i=>{
         const vals=Ms.map(ym=>ym>=base&&i.inicio<=ym&&(!i.fim||ym<=i.fim)?(i.valor||0):0);
-        if(sumArr(vals)>0)groups[q].push({nome:`📈 ${i.nome}`,cat:'Investimento',orig:'Aporte planejado',vals,tot:sumArr(vals),prio:5});
+ if(sumArr(vals)>0)groups[q].push({nome:` ${i.nome}`,cat:'Investimento',orig:'Aporte planejado',vals,tot:sumArr(vals),prio:5});
       });
       (E.projetos||[]).filter(p=>(p.quem||'Conjunto')===q).forEach(p=>{
         const vals=Ms.map(ym=>ym>=base&&projActive(p,ym)?(+p.aporteMensal||0):0);
-        if(sumArr(vals)>0)groups[q].push({nome:`🎯 ${p.nome}`,cat:'Projeto de Vida',orig:'Projeto de Vida',vals,tot:sumArr(vals),prio:5});
+ if(sumArr(vals)>0)groups[q].push({nome:` ${p.nome}`,cat:'Projeto de Vida',orig:'Projeto de Vida',vals,tot:sumArr(vals),prio:5});
       });
       if(q==='Conjunto'){
         const vals=Ms.map(ym=>resByM[ym]||0);
-        if(sumArr(vals)>0)groups.Conjunto.push({nome:'🛡️ Aporte Reserva de Emergência',cat:'Reserva',orig:'Plano',vals,tot:sumArr(vals),prio:5});
+ if(sumArr(vals)>0)groups.Conjunto.push({nome:' Aporte Reserva de Emergência',cat:'Reserva',orig:'Plano',vals,tot:sumArr(vals),prio:5});
       }
     }
     // E. Compras variáveis já lançadas na fatura
@@ -940,9 +984,9 @@ function monthDetailBox(ym){
     </div>`;
   };
   return `<div class="det-grid">
-    ${box('Cristian','🔵 Individuais Cristian (100%)','var(--accent)',false)}
-    ${box('Pedro','🟠 Individuais Pedro (100%)','var(--neg)',false)}
-    ${box('Conjunto','🟢 Conjuntas (Divididas 50/50)','var(--pos)',true)}
+    ${box('Cristian','<span class="dot dot-c" aria-hidden="true"></span> Individuais Cristian (100%)','var(--accent)',false)}
+    ${box('Pedro','<span class="dot dot-p" aria-hidden="true"></span> Individuais Pedro (100%)','var(--neg)',false)}
+    ${box('Conjunto','<span class="dot dot-j" aria-hidden="true"></span> Conjuntas (Divididas 50/50)','var(--pos)',true)}
   </div>`;
 }
 
@@ -982,16 +1026,16 @@ function rGeral(){
     <div class="tw"><table>
       <thead><tr><th class="l col-item-hdr">Item / Linha que entra na soma</th><th class="l">Origem / Regra</th>${RRows.map(r=>`<th class="${r.ym===base?'grp-tot':''}"><a href="#" data-mes="${r.ym}">${lab(r.ym)}</a><br><small style="font-weight:400;text-transform:none">${r.k<0?'real':r.k===0?'atual':'proj.'}</small></th>`).join('')}<th class="bl">Soma Período</th></tr></thead>
       <tbody>
-        <tr class="sec-hdr sec-inc"><td colspan="${cols}">💰 1. RECEITAS (ENTRADAS MENSAIS)</td></tr>
+        <tr class="sec-hdr sec-inc"><td colspan="${cols}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> 1. RECEITAS (ENTRADAS MENSAIS)</td></tr>
         ${M.incItems.map(it=>`<tr class="item-row"><td class="l"><b>${esc(it.nome)}</b> <span class="tag t-${it.quem}">${it.quem}</span></td><td class="l"><span class="pill-orig">${it.orig}</span></td>${it.vals.map(v=>`<td>${cellN(v)}</td>`).join('')}<td class="bl"><b>${num(it.tot)}</b></td></tr>`).join('')}
         <tr class="sub-row"><td class="l">= SOMA RECEITAS (A)</td><td class="l"><small>Total de entradas no mês</small></td>${RRows.map(r=>`<td>${num(r.renda)}</td>`).join('')}<td class="bl">${num(sumRow(r=>r.renda))}</td></tr>
 
-        ${renderGroup('Cristian','sec-c','sub-c','🔵 2. DESPESAS INDIVIDUAIS — CRISTIAN (100% Cristian · Não divide)','INDIVIDUAL CRISTIAN (B1)')}
-        ${renderGroup('Pedro','sec-p','sub-p','🟠 3. DESPESAS INDIVIDUAIS — PEDRO (100% Pedro · Inclui QuintoAndar na fatura)','INDIVIDUAL PEDRO (B2)')}
-        ${renderGroup('Conjunto','sec-j','sub-j','🟢 4. DESPESAS CONJUNTAS — DIVIDIDAS 50/50 (Aluguel, Carro e itens Conjunto)','CONJUNTAS 100% (C)')}
+        ${renderGroup('Cristian','sec-c','sub-c','<span class="dot dot-c" aria-hidden="true"></span> 2. DESPESAS INDIVIDUAIS — CRISTIAN (100% Cristian · Não divide)','INDIVIDUAL CRISTIAN (B1)')}
+        ${renderGroup('Pedro','sec-p','sub-p','<span class="dot dot-p" aria-hidden="true"></span> 3. DESPESAS INDIVIDUAIS — PEDRO (100% Pedro · Inclui QuintoAndar na fatura)','INDIVIDUAL PEDRO (B2)')}
+        ${renderGroup('Conjunto','sec-j','sub-j','<span class="dot dot-j" aria-hidden="true"></span> 4. DESPESAS CONJUNTAS — DIVIDIDAS 50/50 (Aluguel, Carro e itens Conjunto)','CONJUNTAS 100% (C)')}
         <tr class="sub-row sub-j50"><td class="l">↳ 50% CONJUNTO PARA CADA UM (C ÷ 2)</td><td class="l"><small>Metade p/ Cristian · Metade p/ Pedro</small></td>${conj50Vals.map(v=>`<td>${num(v)}</td>`).join('')}<td class="bl">${num(conj50All)}</td></tr>
 
-        <tr class="sec-hdr sec-end"><td colspan="${cols}">📌 5. FECHAMENTO MENSAL (COMO AS SOMAS SE JUNTAM)</td></tr>
+        <tr class="sec-hdr sec-end"><td colspan="${cols}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pin"/></svg> 5. FECHAMENTO MENSAL (COMO AS SOMAS SE JUNTAM)</td></tr>
         <tr class="sub-row sub-c"><td class="l">= TOTAL CRISTIAN PAGA (B1 + 50% Conjunto)</td><td class="l"><small>Indiv. Cristian + 50% Conj.</small></td>${payCVals.map(v=>`<td>${num(v)}</td>`).join('')}<td class="bl">${num(payCAll)}</td></tr>
         <tr class="sub-row sub-p"><td class="l">= TOTAL PEDRO PAGA (B2 + 50% Conjunto)</td><td class="l"><small>Indiv. Pedro + 50% Conj.</small></td>${payPVals.map(v=>`<td>${num(v)}</td>`).join('')}<td class="bl">${num(payPAll)}</td></tr>
         <tr class="tot"><td class="l">= TOTAL GERAL DE DESPESAS (B1 + B2 + C)</td><td class="l"><small>Cristian paga + Pedro paga</small></td>${RRows.map(r=>`<td>${num(r.total)}</td>`).join('')}<td class="bl">${num(sumRow(r=>r.total))}</td></tr>
@@ -1000,16 +1044,16 @@ function rGeral(){
       </tbody>
     </table></div>`;
   }else if(geralMode==='meses'){
-    mainTable=`<div class="note" style="margin-bottom:10px">As colunas estão separadas por blocos coloridos (<code>Cartão + Fora = Total do Grupo</code>). Clique em <b>▶ Itens</b> em qualquer mês para abrir os itens individuais e conjuntos daquele mês.</div>
+    mainTable=`<div class="note" style="margin-bottom:10px">As colunas estão separadas por blocos coloridos (<code>Cartão + Fora = Total do Grupo</code>). Clique em <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#chevron-right"/></svg> Itens</b> em qualquer mês para abrir os itens individuais e conjuntos daquele mês.</div>
     <div class="tw"><table>
       <thead>
         <tr>
           <th colspan="2" class="grp-hdr">Mês & Entrada</th>
-          <th colspan="3" class="grp-hdr grp-c bl">🔵 Individual Cristian (100%)</th>
-          <th colspan="3" class="grp-hdr grp-p bl">🟠 Individual Pedro (100%)</th>
-          <th colspan="4" class="grp-hdr grp-j bl">🟢 Despesas Conjuntas (50/50)</th>
-          <th colspan="2" class="grp-hdr grp-tot bl">📌 Total Pago por Pessoa</th>
-          <th colspan="3" class="grp-hdr bl">💰 Fechamento do Casal</th>
+          <th colspan="3" class="grp-hdr grp-c bl"><span class="dot dot-c" aria-hidden="true"></span> Individual Cristian (100%)</th>
+          <th colspan="3" class="grp-hdr grp-p bl"><span class="dot dot-p" aria-hidden="true"></span> Individual Pedro (100%)</th>
+          <th colspan="4" class="grp-hdr grp-j bl"><span class="dot dot-j" aria-hidden="true"></span> Despesas Conjuntas (50/50)</th>
+          <th colspan="2" class="grp-hdr grp-tot bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pin"/></svg> Total Pago por Pessoa</th>
+          <th colspan="3" class="grp-hdr bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Fechamento do Casal</th>
         </tr>
         <tr>
           <th class="l">Mês</th><th>Renda</th>
@@ -1024,7 +1068,7 @@ function rGeral(){
         ${R.map(r=>{
           const mConj=r.byQ.Conjunto*0.5,pC=r.byQ.Cristian+mConj,pP=r.byQ.Pedro+mConj,open=openMesDet.has(r.ym);
           return `<tr class="${r.ym===base?'tot':''}">
-            <td class="l"><button class="b g" data-act="tog-mesdet" data-ym="${r.ym}" style="padding:2px 7px;font-size:11px;margin-right:6px" title="Ver itens que entram na soma deste mês">${open?'▼':'▶'} Itens</button><a href="#" data-mes="${r.ym}">${lab(r.ym)}</a> <small class="note">(${r.k<0?'real':r.k===0?'atual':'proj.'})</small></td>
+            <td class="l"><button class="b g" data-act="tog-mesdet" data-ym="${r.ym}" style="padding:2px 7px;font-size:11px;margin-right:6px" title="Ver itens que entram na soma deste mês">${open?'▼':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#chevron-right"/></svg>'} Itens</button><a href="#" data-mes="${r.ym}">${lab(r.ym)}</a> <small class="note">(${r.k<0?'real':r.k===0?'atual':'proj.'})</small></td>
             <td>${num(r.renda)}</td>
             <td class="bl">${cellN(r.cardByQ.Cristian)}</td><td>${cellN(r.offByQ.Cristian)}</td><td class="col-c">${num(r.byQ.Cristian)}</td>
             <td class="bl">${cellN(r.cardByQ.Pedro)}</td><td>${cellN(r.offByQ.Pedro)}</td><td class="col-p">${num(r.byQ.Pedro)}</td>
@@ -1042,8 +1086,8 @@ function rGeral(){
       <thead>
         <tr>
           <th colspan="2" class="grp-hdr">Mês & Entrada</th>
-          <th colspan="5" class="grp-hdr grp-c bl">💳 Composição da Fatura do Cartão</th>
-          <th colspan="4" class="grp-hdr grp-tot bl">💰 Total Geral e Saldo</th>
+          <th colspan="5" class="grp-hdr grp-c bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Composição da Fatura do Cartão</th>
+          <th colspan="4" class="grp-hdr grp-tot bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Total Geral e Saldo</th>
         </tr>
         <tr>
           <th class="l">Mês</th><th>Renda</th>
@@ -1076,16 +1120,16 @@ function rGeral(){
   const fimShortParc=endParcCount(3),fimMedParc=endParcCount(12);
   const flEnd=flow(true).slice(-1)[0]||{patr:fim.saldo||0,fgT:0,projT:0,saldo:fim.saldo||0};
 
-  return `${nrev?`<div class="warn"><span>⚠️ <b>${nrev} lançamento(s)</b> aguardando validação.</span><button class="b" data-act="go-tab" data-go="imp" style="padding:5px 11px;font-size:12px">Revisar agora →</button></div>`:''}
+  return `${nrev?`<div class="warn"><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#alert-triangle"/></svg> <b>${nrev} lançamento(s)</b> aguardando validação.</span><button class="b" data-act="go-tab" data-go="imp" style="padding:5px 11px;font-size:12px">Revisar agora →</button></div>`:''}
   ${dueAlertsPanel(todayYM(),false)}
   <div class="bar" style="justify-content:space-between;margin-bottom:12px">
     ${horizonCtrl()}
-    <span class="note">${optAtivas?`📌 <b>${optAtivas} estimativa(s)</b> ativa(s)`:'Apenas parcelas e contas programadas'}${S.settings.includePlans?' · 📋 com Planos':''}</span>
+    <span class="note">${optAtivas?`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pin"/></svg> <b>${optAtivas} estimativa(s)</b> ativa(s)`:'Apenas parcelas e contas programadas'}${S.settings.includePlans?' · <svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clipboard"/></svg> com Planos':''}</span>
   </div>
   <div class="horizon-grid">
     <div class="horizon-card">
       <div>
-        <span class="horizon-tag">⚡ Curto Prazo · Próx. 3 meses</span>
+        <span class="horizon-tag"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Curto Prazo · Próx. 3 meses</span>
         <div class="horizon-val" style="margin-top:6px">${brl(avgShort)}<small style="font-size:12px;font-weight:500;color:var(--muted)">/mês</small></div>
         <div class="note" style="margin:2px 0 0">Custo médio previsto (cartão + fixas + estim.)</div>
       </div>
@@ -1097,7 +1141,7 @@ function rGeral(){
     </div>
     <div class="horizon-card">
       <div>
-        <span class="horizon-tag">📆 Médio Prazo · Próx. 12 meses</span>
+        <span class="horizon-tag"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Médio Prazo · Próx. 12 meses</span>
         <div class="horizon-val" style="margin-top:6px">${brl(parcMed)}</div>
         <div class="note" style="margin:2px 0 0">Total de parcelas comprometidas em 12 meses</div>
       </div>
@@ -1109,14 +1153,14 @@ function rGeral(){
     </div>
     <div class="horizon-card">
       <div>
-        <span class="horizon-tag">🚀 Longo Prazo · Até ${lab(fim.ym)}</span>
+        <span class="horizon-tag"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#rocket"/></svg> Longo Prazo · Até ${lab(fim.ym)}</span>
         <div class="horizon-val pos" style="margin-top:6px">${brl(flEnd.patr||fim.saldo)}</div>
         <div class="note" style="margin:2px 0 0">Patrimônio projetado (Conta + FGTS + Inv. + Projetos)</div>
       </div>
       <div class="horizon-meta">
         <span>Saldo em conta (${lab(fim.ym)}): <b class="${cls(fim.saldo)}">${brl(fim.saldo)}</b></span>
         <span>Sobra média mensal: <b class="${cls(avg)}">${brl(avg)}/mês</b></span>
-        <div class="bar" style="margin:4px 0 0;gap:6px"><button class="b g" data-act="go-tab" data-go="projetos" style="padding:3px 9px;font-size:11.5px">🎯 Projetos</button><button class="b g" data-act="go-tab" data-go="fluxo" style="padding:3px 9px;font-size:11.5px">💰 Fluxo completo</button></div>
+        <div class="bar" style="margin:4px 0 0;gap:6px"><button class="b g" data-act="go-tab" data-go="projetos" style="padding:3px 9px;font-size:11.5px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#target"/></svg> Projetos</button><button class="b g" data-act="go-tab" data-go="fluxo" style="padding:3px 9px;font-size:11.5px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Fluxo completo</button></div>
       </div>
     </div>
   </div>
@@ -1129,18 +1173,18 @@ function rGeral(){
       <h2 style="margin:0">Previsão mês a mês</h2>
       <div class="bar" style="margin:0">
         <div class="seg-bar">
-          <button data-act="gmode" data-mode="tipos" class="${geralMode==='tipos'?'on':''}">💳 Por Tipo</button>
-          <button data-act="gmode" data-mode="meses" class="${geralMode==='meses'?'on':''}">📅 Resumo Casal</button>
-          <button data-act="gmode" data-mode="linhas" class="${geralMode==='linhas'?'on':''}">📑 Itens × Meses</button>
+          <button data-act="gmode" data-mode="tipos" class="${geralMode==='tipos'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Por Tipo</button>
+          <button data-act="gmode" data-mode="meses" class="${geralMode==='meses'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Resumo Casal</button>
+          <button data-act="gmode" data-mode="linhas" class="${geralMode==='linhas'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#file-text"/></svg> Itens × Meses</button>
         </div>
         ${geralMode==='linhas'?`<label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="chk-past-m" ${showPastMatrix?'checked':''}> Incluir passadas</label>`:''}
       </div>
     </div>
     ${mainTable}
-    <div class="bar" style="margin-top:12px"><button class="b g" data-act="export-xlsx">📊 Exportar planilha completa (.xlsx)</button></div>
+    <div class="bar" style="margin-top:12px"><button class="b g" data-act="export-xlsx"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Exportar planilha completa (.xlsx)</button></div>
   </div>
   <details class="acc">
-    <summary><span>📊 Resumo Consolidado por Ano (${yrs.join(' · ')})</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Resumo Consolidado por Ano (${yrs.join(' · ')})</span></summary>
     <div class="acc-body"><div class="tw"><table>
       <thead>
         <tr>
@@ -1184,12 +1228,12 @@ function monthItems(ym,withPlans=S.settings.includePlans){
     S.tx.forEach(x=>{const a=txAmount(x,k);if(a){const d=diffM(x.fatura,ym);items.push({desc:x.desc,quem:x.quem,tipo:x.tipo,cat:x.cat,valor:a,sub:x.tot?(x.cur+d)+'/'+x.tot:'',cardId:x.cardId||''})}});
     if(S.settings.includeVar){
       (S.settings.varItems||[]).filter(v=>vItemActive(v,ym)).forEach(v=>{
-        items.push({desc:`📌 ${v.nome} (estimativa)`,quem:v.quem,tipo:'variavel',cat:v.cat||'Estimativa',valor:v.valor,sub:'estimado'});
+ items.push({desc:` ${v.nome} (estimativa)`,quem:v.quem,tipo:'variavel',cat:v.cat||'Estimativa',valor:v.valor,sub:'estimado'});
       });
     }
   }
   if(withPlans&&ym>=base){
-    S.extras.compras.forEach(c=>{const np=Math.max(1,c.np||1),d=diffM(c.mes,ym);if(d>=0&&d<np)items.push({desc:`📋 ${c.nome} (Plano)`,quem:c.quem,tipo:'parcelada',cat:'Planejado',valor:c.valor/np,sub:`${d+1}/${np}`})});
+ S.extras.compras.forEach(c=>{const np=Math.max(1,c.np||1),d=diffM(c.mes,ym);if(d>=0&&d<np)items.push({desc:` ${c.nome} (Plano)`,quem:c.quem,tipo:'parcelada',cat:'Planejado',valor:c.valor/np,sub:`${d+1}/${np}`})});
   }
   return items;
 }
@@ -1200,9 +1244,9 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
   const pctTime=Math.round(dayEl/dim*100);
   const wFor=(scope,q)=>scope==='Casal'?1:(q===scope?1:(q==='Conjunto'?0.5:0));
   const scopes=[
-    {id:'Casal',tit:'👥 Casal (Total)',renda:recC+recP,gasto:totC+totP,col:'var(--accent)'},
-    {id:'Cristian',tit:'🔵 Cristian',renda:recC,gasto:totC,col:'#CE8A39'},
-    {id:'Pedro',tit:'🟠 Pedro',renda:recP,gasto:totP,col:'#D3C7AD'}
+    {id:'Casal',tit:`${ic('users')} Casal (Total)`,renda:recC+recP,gasto:totC+totP,col:'var(--accent)'},
+    {id:'Cristian',tit:`${dot('Cristian')} Cristian`,renda:recC,gasto:totC,col:'#4FB89A'},
+    {id:'Pedro',tit:`${dot('Pedro')} Pedro`,renda:recP,gasto:totP,col:'#D46A3B'}
   ];
   const offVal=o=>frozen?(+o.valor||0):offV(o,ym);
   const cards=scopes.map(s=>{
@@ -1241,10 +1285,10 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
     </div>`;
   }).join('');
   const metasTot=Object.values(S.extras.metas||{}).reduce((a,b)=>a+(+b||0),0);
-  const metaFooter=metasTot>0?`<div class="note" style="margin-top:8px">🎯 Comparativo com <b>Metas de categorias</b> definidas (${brl(metasTot)}/mês): gasto total do casal em ${lab(ym)} representa <b>${Math.round((totC+totP)/metasTot*100)}%</b> das metas somadas.</div>`:'';
+  const metaFooter=metasTot>0?`<div class="note" style="margin-top:8px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#target"/></svg> Comparativo com <b>Metas de categorias</b> definidas (${brl(metasTot)}/mês): gasto total do casal em ${lab(ym)} representa <b>${Math.round((totC+totP)/metasTot*100)}%</b> das metas somadas.</div>`:'';
   return `<div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:4px">
-      <h2 style="margin:0">⚡ Ritmo de Gastos Diário (Burn-rate — ${lab(ym)})</h2>
+      <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Ritmo de Gastos Diário (Burn-rate — ${lab(ym)})</h2>
       <span class="note">${ym===curYm?`Dia <b>${dayEl}</b> de ${dim} (${pctTime}% decorrido · restam <b>${daysRem} dia(s)</b>)`:ym<curYm?`Mês encerrado (${dim} dias)`:`Previsão para ${dim} dias`}</span>
     </div>
     <div class="burn-grid">${cards}</div>
@@ -1284,7 +1328,7 @@ function rMes(){
   const recDates=offAll.filter(o=>o.kind==='receita'&&effectiveDateInfo(o,ym)).sort((a,b)=>effectiveSortKey(a,ym)-effectiveSortKey(b,ym)).map(o=>`${o.quem==='Conjunto'?'Casal':o.quem}: ${vencLabel(o,ym)}`).join(' · ');
   const cat={};items.forEach(i=>cat[i.cat]=(cat[i.cat]||0)+i.valor);
   const pend=S.tx.filter(x=>x.rev&&x.fatura===ym).length,i=Ms.indexOf(ym);
-  const status=frozen?'fechamento congelado 🔒':ym<base?'fatura real':ym===base?'fatura atual':'projeção';
+ const status=frozen?'fechamento congelado ':ym<base?'fatura real':ym===base?'fatura atual':'projeção';
   const vLab={casal:'casal',cristian:'Cristian',pedro:'Pedro',conjunto:'Conjunto'}[view];
   const fatOk=isPaid(ym,'fatura'),acOk=isPaid(ym,'acerto'),pix=S.extras.acertoPix?.[ym]||frozen?.pix||null;
   const pixCfg=S.extras.pixConfig||{chave:'',titular:'Cristian',cidade:'SAO PAULO'};
@@ -1302,7 +1346,7 @@ function rMes(){
       <div class="tw"><table>
         <thead><tr><th class="l">Item</th><th class="l">Origem</th><th>Parc.</th><th>Valor (100%)</th>${isConj?'<th>50% (cada)</th>':''}</tr></thead>
         <tbody>
-          ${oList.map(o=>`<tr><td class="l"><b>${esc(o.nome)}</b>${hasQuemOverride(o,ym)?' <span class="pill-orig" style="margin-left:4px">🤝 acordo</span>':''}${(o.pagoPor||'Cristian')!=='Cristian'?` <small class="note">(pago p/ ${esc(o.pagoPor==='Proprio'?'cada um':o.pagoPor)})</small>`:''}</td><td class="l"><span class="pill-orig">Fora${effectiveDay(o,ym)?` · ${vencLabel(o,ym)}`:''}</span></td><td>–</td><td>${num(offAmt(o))}</td>${isConj?`<td class="col-j">${num(offAmt(o)*0.5)}</td>`:''}</tr>`).join('')}
+          ${oList.map(o=>`<tr><td class="l"><b>${esc(o.nome)}</b>${hasQuemOverride(o,ym)?' <span class="pill-orig" style="margin-left:4px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> acordo</span>':''}${(o.pagoPor||'Cristian')!=='Cristian'?` <small class="note">(pago p/ ${esc(o.pagoPor==='Proprio'?'cada um':o.pagoPor)})</small>`:''}</td><td class="l"><span class="pill-orig">Fora${effectiveDay(o,ym)?` · ${vencLabel(o,ym)}`:''}</span></td><td>–</td><td>${num(offAmt(o))}</td>${isConj?`<td class="col-j">${num(offAmt(o)*0.5)}</td>`:''}</tr>`).join('')}
           ${cList.map(x=>`<tr><td class="l">${esc(x.desc.slice(0,40))}</td><td class="l"><span class="pill-orig">Cartão · ${TIPOS[x.tipo]}</span></td><td>${x.sub||'–'}</td><td>${num(x.valor)}</td>${isConj?`<td class="col-j">${num(x.valor*0.5)}</td>`:''}</tr>`).join('')}
           ${!oList.length&&!cList.length?`<tr><td class="l note" colspan="${isConj?5:4}">Nenhum item neste mês.</td></tr>`:''}
           <tr class="sub-row ${subCls}"><td class="l">= SOMA ${isConj?'CONJUNTAS':'INDIVIDUAL '+q.toUpperCase()}</td><td></td><td></td><td>${num(totG)}</td>${isConj?`<td>${num(totG*0.5)}</td>`:''}</tr>
@@ -1322,18 +1366,18 @@ function rMes(){
 
   return `<div class="bar" style="justify-content:space-between;margin-bottom:14px">
     <div class="bar" style="margin:0">
-      <button class="b g" data-mes="${Ms[Math.max(0,i-1)]}">◀</button>
-      <select id="msel" title="Mês de referência pela data de pagamento / vencimento">${Ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${lab(m)}${S.extras.closedMonths?.[m]?' 🔒':''}</option>`).join('')}</select>
-      <button class="b g" data-mes="${Ms[Math.min(Ms.length-1,i+1)]}">▶</button>
+      <button class="b g" data-mes="${Ms[Math.max(0,i-1)]}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#chevron-left"/></svg></button>
+      <select id="msel" title="Mês de referência pela data de pagamento / vencimento">${Ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${lab(m)}${S.extras.closedMonths?.[m]?' ':''}</option>`).join('')}</select>
+      <button class="b g" data-mes="${Ms[Math.min(Ms.length-1,i+1)]}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#chevron-right"/></svg></button>
       <span class="pill-orig">${status}</span>${infoTip()}
     </div>
     <div class="bar" style="margin:0">
-      <button class="b g" data-act="go-tab" data-go="imp">📥 Importar fatura</button>
-      ${frozen?`<button class="b g" data-act="unfreeze-month" data-ym="${ym}">🔓 Reabrir</button>`:`<button class="b g" data-act="freeze-month" data-ym="${ym}" title="Congelar cópia definitiva da DRE deste mês">🔒 Encerrar mês</button>`}
+      <button class="b g" data-act="go-tab" data-go="imp"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#inbox"/></svg> Importar fatura</button>
+      ${frozen?`<button class="b g" data-act="unfreeze-month" data-ym="${ym}"><svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#unlock"/></svg> Reabrir</button>`:`<button class="b g" data-act="freeze-month" data-ym="${ym}" title="Congelar cópia definitiva da DRE deste mês"><svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg> Encerrar mês</button>`}
     </div>
   </div>
-  ${frozen?`<div class="frozen-banner"><div><b>🔒 Mês Oficialmente Encerrado (DRE Congelada)</b><br><small>Arquivado em ${fdFull(frozen.closedAt)} por <b>${esc(frozen.closedBy||'Local')}</b>.</small></div><span class="pill-orig">Definitivo</span></div>`:''}
-  ${pend&&!frozen?`<div class="warn"><span>⚠️ <b>${pend} lançamento(s)</b> desta fatura ainda aguardam validação e não entram nos totais abaixo.</span><button class="b" data-act="go-tab" data-go="imp" style="padding:5px 11px;font-size:12px">Revisar agora →</button></div>`:''}
+  ${frozen?`<div class="frozen-banner"><div><b><svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg> Mês Oficialmente Encerrado (DRE Congelada)</b><br><small>Arquivado em ${fdFull(frozen.closedAt)} por <b>${esc(frozen.closedBy||'Local')}</b>.</small></div><span class="pill-orig">Definitivo</span></div>`:''}
+  ${pend&&!frozen?`<div class="warn"><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#alert-triangle"/></svg> <b>${pend} lançamento(s)</b> desta fatura ainda aguardam validação e não entram nos totais abaixo.</span><button class="b" data-act="go-tab" data-go="imp" style="padding:5px 11px;font-size:12px">Revisar agora →</button></div>`:''}
 
   <div class="hero-grid">
     <div class="hero-acerto">
@@ -1349,25 +1393,25 @@ function rMes(){
           <div class="hero-breakdown-row"><span>(+) Contas pagas por Cristian (Carro / Casa)</span><b>${brl(acerto.offPedroDeve)}</b></div>
           ${acerto.descontos>0?`<div class="hero-breakdown-row pos"><span>(−) Descontos (${acerto.subItems.map(x=>esc(x.nome)).join(', ')})</span><b>−${brl(acerto.descontos)}</b></div>`:''}
           <div class="hero-breakdown-row total"><span>(=) Valor líquido do Pix</span><span>${brl(pixVal)}</span></div>
-          ${acerto.diretoPedroItems.length?`<div class="note" style="margin:2px 0 0">ℹ️ Pago direto pelo Pedro (fora do Pix): ${acerto.diretoPedroItems.map(x=>`${esc(x.nome)} ${brl(x.valor)}`).join(' · ')}</div>`:''}
+          ${acerto.diretoPedroItems.length?`<div class="note" style="margin:2px 0 0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#info"/></svg> Pago direto pelo Pedro (fora do Pix): ${acerto.diretoPedroItems.map(x=>`${esc(x.nome)} ${brl(x.valor)}`).join(' · ')}</div>`:''}
         </div>
       </div>
       <div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
           <label class="note" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" data-paid="fatura" data-ym="${ym}" ${fatOk?'checked':''}><span class="${fatOk?'pos':''}">${fatOk?'Fatura paga ✓':'Marcar fatura paga'}</span></label>
           <label class="note" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" data-paid="acerto" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" ${acOk?'checked':''}><span class="${acOk?'pos':''}">${acOk?'Acerto ok ✓':'Marcar acerto ok'}</span></label>
-          ${pix?`<button type="button" class="pix-pill" style="margin:0" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">💸 Pix ${brl(pix.valor)} · ${fmtDateBR(pix.data)} ✎</button>`:''}
+          ${pix?`<button type="button" class="pix-pill" style="margin:0" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#banknote"/></svg> Pix ${brl(pix.valor)} · ${fmtDateBR(pix.data)} ✎</button>`:''}
         </div>
         <div class="acerto-actions" style="margin-top:0">
-          <button class="b wa" id="btn-copy-wa" data-act="copy-wa">📲 WhatsApp</button>
-          ${pixCfg.chave&&acerto.liquido>0?`<button class="b" id="btn-copy-pix-emv" data-act="copy-pix-emv" data-ym="${ym}" data-val="${pixVal.toFixed(2)}">💠 Pix Copia e Cola</button>`:''}
-          <button class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">${pix?'✎ Editar Pix':'💸 Registrar Pix'}</button>
-          <button class="b g" data-act="tog-wa-preview">${waPreviewOpen?'Ocultar prévia':'👁 Prévia'}</button>
-          <button class="b g" data-act="tog-pix-cfg">${pixCfgOpen?'Fechar chave':'⚙️ Chave Pix'}</button>
+          <button class="b wa" id="btn-copy-wa" data-act="copy-wa"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#smartphone"/></svg> WhatsApp</button>
+          ${pixCfg.chave&&acerto.liquido>0?`<button class="b" id="btn-copy-pix-emv" data-act="copy-pix-emv" data-ym="${ym}" data-val="${pixVal.toFixed(2)}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#qr-code"/></svg> Pix Copia e Cola</button>`:''}
+          <button class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">${pix?'✎ Editar Pix':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#banknote"/></svg> Registrar Pix'}</button>
+          <button class="b g" data-act="tog-wa-preview">${waPreviewOpen?'Ocultar prévia':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#eye"/></svg> Prévia'}</button>
+          <button class="b g" data-act="tog-pix-cfg">${pixCfgOpen?'Fechar chave':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#settings"/></svg> Chave Pix'}</button>
         </div>
         ${waPreviewOpen?`<textarea id="wa-txt" class="wa-preview" readonly>${esc(waMsg)}</textarea>`:`<textarea id="wa-txt" hidden>${esc(waMsg)}</textarea>`}
         ${pixCfgOpen?`<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:10px">
-          <b style="font-size:12.5px;display:block;margin-bottom:6px">🔑 Chave Pix para acerto (${esc(pixCfg.titular||'Cristian')})</b>
+          <b style="font-size:12.5px;display:block;margin-bottom:6px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#key"/></svg> Chave Pix para acerto (${esc(pixCfg.titular||'Cristian')})</b>
           <div style="display:grid;gap:6px">
             <input data-pixcfg="chave" value="${esc(pixCfg.chave||'')}" placeholder="CPF, e-mail, celular (+55...) ou chave aleatória" style="width:100%;text-align:left">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
@@ -1407,19 +1451,19 @@ function rMes(){
 
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">🧾 Contas &amp; Entradas do Mês (${lab(ym)}) <span class="note">· ${nPaid}/${offDesp.length} pagas${offOnCardN?` · ${offOnCardN} já no cartão`:''}</span></h2>
+      <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#receipt"/></svg> Contas &amp; Entradas do Mês (${lab(ym)}) <span class="note">· ${nPaid}/${offDesp.length} pagas${offOnCardN?` · ${offOnCardN} já no cartão`:''}</span></h2>
       <button class="b g" data-act="go-tab" data-go="fora" style="padding:5px 10px;font-size:12px">Gerenciar contas →</button>
     </div>
-    ${off.length?`<div class="tw"><table><tr><th class="l">Status</th><th class="l">Item</th><th>Data</th><th>Valor</th></tr>${off.map(o=>{const onCard=isOffOnCard(o),ok=isPaid(ym,o.id),ds=dueStatus(o,ym),oq=offQuem(o,ym),ov=hasQuemOverride(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'&&!onCard?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok||onCard?'opacity:.68':''}"><td class="l">${o.kind==='receita'?'<span class="pos">💰</span>':onCard?'<span class="due-badge due-later" title="Já contabilizado na fatura do cartão — não duplica">💳 Cartão</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${oq}${oq==='Conjunto'?' · 50/50':ov?' · 100% acordo':''}${esc(pTag)})</small></td><td>${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:esc(vencLabel(o,ym))}</td><td class="${onCard?'note':o.kind==='receita'?'pos':'neg'}">${onCard?`(${num(offAmt(o)*weight(oq))})`:(o.kind==='receita'?'+':'-')+num(offAmt(o)*weight(oq))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
+    ${off.length?`<div class="tw"><table><tr><th class="l">Status</th><th class="l">Item</th><th>Data</th><th>Valor</th></tr>${off.map(o=>{const onCard=isOffOnCard(o),ok=isPaid(ym,o.id),ds=dueStatus(o,ym),oq=offQuem(o,ym),ov=hasQuemOverride(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'&&!onCard?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok||onCard?'opacity:.68':''}"><td class="l">${o.kind==='receita'?'<span class="pos"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg></span>':onCard?'<span class="due-badge due-later" title="Já contabilizado na fatura do cartão — não duplica"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Cartão</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${oq}${oq==='Conjunto'?' · 50/50':ov?' · 100% acordo':''}${esc(pTag)})</small></td><td>${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:esc(vencLabel(o,ym))}</td><td class="${onCard?'note':o.kind==='receita'?'pos':'neg'}">${onCard?`(${num(offAmt(o)*weight(oq))})`:(o.kind==='receita'?'+':'-')+num(offAmt(o)*weight(oq))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
   </div>
   ${activeLoans(ym).filter(l=>!l.quitado).map(l=>{const oq=offQuem(l.o,ym),ov=hasQuemOverride(l.o,ym);return `<div class="loan-strip" data-act="go-tab" data-go="fora" title="Abrir painel completo de financiamentos">
-    <div><b>🚗 ${esc(l.o.nome)}</b>${isOffOnCard(l.o)?' <span class="pill-orig">💳 no cartão</span>':''}${ov?` <span class="pill-orig">🤝 100% ${esc(oq)} em ${lab(ym)}</span>`:''} <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${l.hasRate?`quitação ~${brl(l.pvHoje)} · nominal ${brl(l.restVal)}`:brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
+    <div><b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#car"/></svg> ${esc(l.o.nome)}</b>${isOffOnCard(l.o)?' <span class="pill-orig"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> no cartão</span>':''}${ov?` <span class="pill-orig"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> 100% ${esc(oq)} em ${lab(ym)}</span>`:''} <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${l.hasRate?`quitação ~${brl(l.pvHoje)} · nominal ${brl(l.restVal)}`:brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
     <span class="due-badge due-soon">${l.pct}% pago →</span>
   </div>`}).join('')}
 
   <div class="sec-lbl">Análises e Detalhamento (clique para abrir)</div>
   <details class="acc">
-    <summary><span>📊 Quadro resumo completo (Cristian × Pedro × Casal)</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Quadro resumo completo (Cristian × Pedro × Casal)</span></summary>
     <div class="acc-body">
       <div class="tw"><table>
         <thead>
@@ -1454,21 +1498,21 @@ function rMes(){
     </div>
   </details>
   <details class="acc">
-    <summary><span>⚡ Ritmo de gastos diário (Burn-rate de ${lab(ym)})</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Ritmo de gastos diário (Burn-rate de ${lab(ym)})</span></summary>
     <div class="acc-body">${burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen)}</div>
   </details>
   <details class="acc">
-    <summary><span>🔍 Itens que compõem o mês por Pessoa (Cristian, Pedro &amp; Conjunto 50/50)</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#search"/></svg> Itens que compõem o mês por Pessoa (Cristian, Pedro &amp; Conjunto 50/50)</span></summary>
     <div class="acc-body">
       <div class="row">
-        ${buildPersonPanel('Cristian','🔵 Individuais — Cristian (100%)','sub-c',false)}
-        ${buildPersonPanel('Pedro','🟠 Individuais — Pedro (100%)','sub-p',false)}
-        ${buildPersonPanel('Conjunto','🟢 Conjuntos — Divididos 50/50','sub-j',true)}
+        ${buildPersonPanel('Cristian','<span class="dot dot-c" aria-hidden="true"></span> Individuais — Cristian (100%)','sub-c',false)}
+        ${buildPersonPanel('Pedro','<span class="dot dot-p" aria-hidden="true"></span> Individuais — Pedro (100%)','sub-p',false)}
+        ${buildPersonPanel('Conjunto','<span class="dot dot-j" aria-hidden="true"></span> Conjuntos — Divididos 50/50','sub-j',true)}
       </div>
     </div>
   </details>
   <details class="acc">
-    <summary><span>🏷️ Gastos do cartão por categoria (${vLab} · ${Object.keys(cat).length} categorias)</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#tag"/></svg> Gastos do cartão por categoria (${vLab} · ${Object.keys(cat).length} categorias)</span></summary>
     <div class="acc-body">
       <div class="tw"><table>${Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td class="l">${esc(c)}</td><td>${num(v)}</td></tr>`).join('')}</table></div>
     </div>
@@ -1519,7 +1563,7 @@ function rFluxo(){
   const dSaldo=fl.saldo-saldoIni,dFg=fl.fgT-fgIni;
   return `<div class="bar" style="justify-content:space-between;margin-bottom:10px">
     ${horizonCtrl()}
-    ${S.settings.includePlans?`<span class="note" style="color:var(--accent);font-weight:600">📋 Refletindo itens da aba Planos</span>`:''}
+    ${S.settings.includePlans?`<span class="note" style="color:var(--accent);font-weight:600"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clipboard"/></svg> Refletindo itens da aba Planos</span>`:''}
   </div>
   <div class="cards">
     <div class="card"><small>Cristian em ${lab(f0.ym)}</small><b class="${cls(f0.sobraC)}">Sobra ${brl(f0.sobraC)}</b><small class="sub">Renda ${brl(f0.inc.Cristian)} · Gasto ${brl(f0.totC)} (50% Conj. ${brl(f0.conjMeio)})</small></div>
@@ -1528,7 +1572,7 @@ function rFluxo(){
     <div class="card c-pos"><small>Patrimônio líquido (${lab(fl.ym)})</small><b>${brl(fl.patr)}</b><small class="sub">FGTS: ${brl(fl.fgT)} (${dFg>=0?'+':''}${brl(dFg)}) · C ${brl(fl.fg.Cristian)} / P ${brl(fl.fg.Pedro)}</small></div>
   </div>
   <details class="acc">
-    <summary><span>⚙️ Configurar Saldos Iniciais e FGTS</span><span class="note">Conta inicial: ${brl(saldoIni)} · FGTS inicial: ${brl(fgIni)} (${S.settings.fgtsRate}% a.m.)</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#settings"/></svg> Configurar Saldos Iniciais e FGTS</span><span class="note">Conta inicial: ${brl(saldoIni)} · FGTS inicial: ${brl(fgIni)} (${S.settings.fgtsRate}% a.m.)</span></summary>
     <div class="acc-body">
       <div class="bar">${['Cristian','Pedro'].map(q=>`<label class="note">Saldo inicial ${q} <input type="number" step="0.01" data-si="${q}" value="${S.settings.saldoIni[q]||0}"></label>`).join('')}</div>
       <div class="bar">${['Cristian','Pedro'].map(q=>`<label class="note">FGTS ${q}: saldo <input type="number" step="0.01" data-fg="${q}.ini" value="${S.settings.fgts[q].ini}"></label><label class="note">depósito/mês <input type="number" step="0.01" data-fg="${q}.dep" value="${S.settings.fgts[q].dep}"></label>`).join('')}
@@ -1544,11 +1588,11 @@ function rFluxo(){
     <thead>
       <tr>
         <th class="grp-hdr">Mês</th>
-        <th colspan="3" class="grp-hdr bl">💰 Receitas (Entradas)</th>
+        <th colspan="3" class="grp-hdr bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Receitas (Entradas)</th>
         <th colspan="4" class="grp-hdr grp-j bl">Despesas (Individuais 100% vs Conjuntas 50/50)</th>
-        <th colspan="2" class="grp-hdr grp-tot bl">📌 Total Pago por Pessoa</th>
-        <th colspan="3" class="grp-hdr bl">📊 Sobra / Falta no Mês</th>
-        <th colspan="4" class="grp-hdr bl">🏦 Acumulado (Conta + FGTS)</th>
+        <th colspan="2" class="grp-hdr grp-tot bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pin"/></svg> Total Pago por Pessoa</th>
+        <th colspan="3" class="grp-hdr bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Sobra / Falta no Mês</th>
+        <th colspan="4" class="grp-hdr bl"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> Acumulado (Conta + FGTS)</th>
       </tr>
       <tr>
         <th class="l">Mês</th>
@@ -1564,7 +1608,7 @@ function rFluxo(){
     </tbody>
   </table></div></div>
   <details class="acc">
-    <summary><span>📊 Despesas fora do cartão por categoria (${cats.length} categorias)</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Despesas fora do cartão por categoria (${cats.length} categorias)</span></summary>
     <div class="acc-body">
       <div class="tw"><table><tr><th class="l">Mês</th>${cats.map(c=>`<th>${esc(c)}</th>`).join('')}<th>Total</th></tr>
       ${R.map(r=>`<tr><td class="l">${lab(r.ym)}</td>${cats.map(c=>`<td>${r.offc[c]?num(r.offc[c]):''}</td>`).join('')}<td><b>${num(r.fora)}</b></td></tr>`).join('')}</table></div>
@@ -1574,15 +1618,15 @@ function rFluxo(){
 function drawFluxo(){
   const R=flow(),L=R.map(r=>lab(r.ym)),tip={plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}};
   charts.push(new Chart(document.getElementById('cf1'),{data:{labels:L,datasets:[
-    {type:'bar',stack:'i',label:'Renda Cristian',data:R.map(r=>r.inc.Cristian),backgroundColor:'#CE8A39'},
-    {type:'bar',stack:'i',label:'Renda Pedro',data:R.map(r=>r.inc.Pedro),backgroundColor:'#8A8568'},
+    {type:'bar',stack:'i',label:'Renda Cristian',data:R.map(r=>r.inc.Cristian),backgroundColor:'#1F6F5C'},
+    {type:'bar',stack:'i',label:'Renda Pedro',data:R.map(r=>r.inc.Pedro),backgroundColor:'#CE8A39'},
     {type:'line',label:'Saídas (cartão + fora)',data:R.map(r=>r.cartao+r.fora),borderColor:'#D46A3B',borderWidth:2.5,pointRadius:0,tension:.2}]},
     options:{scales:{x:{stacked:true},y:{stacked:true}},...tip}}));
   charts.push(new Chart(document.getElementById('cf2'),{type:'line',data:{labels:L,datasets:[
-    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#CE8A39',borderWidth:2.5,pointRadius:0,tension:.2},
+    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#4FB89A',borderWidth:2.5,pointRadius:0,tension:.2},
     {label:'FGTS Cristian',data:R.map(r=>r.fg.Cristian),borderColor:'#D3C7AD',pointRadius:0,tension:.2},
-    {label:'FGTS Pedro',data:R.map(r=>r.fg.Pedro),borderColor:'#A34617',pointRadius:0,tension:.2},
-    {label:'FGTS total',data:R.map(r=>r.fgT),borderColor:'#8A8568',borderDash:[5,4],pointRadius:0,tension:.2}]},options:tip}));
+    {label:'FGTS Pedro',data:R.map(r=>r.fg.Pedro),borderColor:'#CE8A39',pointRadius:0,tension:.2},
+    {label:'FGTS total',data:R.map(r=>r.fgT),borderColor:'#7FD1B0',borderDash:[5,4],pointRadius:0,tension:.2}]},options:tip}));
 }
 
 const xin=(l,x,f,t='number',w=96,st='0.01')=>`<td${t==='text'?' class="l"':''}><input ${t==='number'?`type="number" step="${st}"`:t==='month'?'type="month"':''} data-f="${f}" value="${x[f]??''}" style="width:${w}px"></td>`;
@@ -1647,7 +1691,7 @@ function rPlanos(){
   <div class="sec-lbl">Evolução do Patrimônio</div>
   <div class="panel"><h2>Patrimônio com os planos</h2><canvas id="cp"></canvas></div>
   <details class="acc">
-    <summary><span>📅 Tabela detalhada mês a mês (${R.length} meses)</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#calendar"/></svg> Tabela detalhada mês a mês (${R.length} meses)</span></summary>
     <div class="acc-body">
       <div class="tw"><table><tr><th>Mês</th><th>Sobra ajustada</th><th>Saldo em conta</th><th>Reserva</th><th>Investimentos</th><th>Projetos</th><th>FGTS</th><th>Patrimônio</th></tr>
       ${R.map(r=>`<tr><td>${lab(r.ym)}</td><td class="${cls(r.sobra)}">${num(r.sobra)}</td><td class="${cls(r.saldo)}">${num(r.saldo)}</td><td>${num(r.res)}</td><td>${num(r.invT)}</td><td>${num(r.projT)}</td><td>${num(r.fgT)}</td><td><b>${num(r.patr)}</b></td></tr>`).join('')}</table></div>
@@ -1658,11 +1702,11 @@ function drawPlanos(){
   const R=plans(),c=document.getElementById('cp');if(!c)return;
   const inkCol=(document.documentElement.dataset.theme==='light')?'#1A253D':'#F7F1E5';
   charts.push(new Chart(c,{type:'line',data:{labels:R.map(r=>lab(r.ym)),datasets:[
-    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#CE8A39',borderWidth:2.2,pointRadius:0,tension:.2},
+    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#4FB89A',borderWidth:2.4,pointRadius:0,tension:.2},
     {label:'Reserva',data:R.map(r=>r.res),borderColor:'#D3C7AD',pointRadius:0,tension:.2},
-    {label:'Investimentos',data:R.map(r=>r.invT),borderColor:'#A29D7D',pointRadius:0,tension:.2},
+    {label:'Investimentos',data:R.map(r=>r.invT),borderColor:'#CE8A39',pointRadius:0,tension:.2},
     {label:'Projetos de Vida',data:R.map(r=>r.projT),borderColor:'#D46A3B',pointRadius:0,tension:.2},
-    {label:'FGTS',data:R.map(r=>r.fgT),borderColor:'#6B6751',pointRadius:0,tension:.2},
+    {label:'FGTS',data:R.map(r=>r.fgT),borderColor:'#7FD1B0',pointRadius:0,tension:.2},
     {label:'Patrimônio',data:R.map(r=>r.patr),borderColor:inkCol,borderDash:[5,4],pointRadius:0,tension:.2}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
@@ -1706,7 +1750,7 @@ function projectSim(p){
 }
 function rProjetos(){
   const projs=S.extras.projetos||[],base=S.settings.base;
-  const metaDefs={imovel:{ico:'🏠',tit:'Imóvel / Reforma'},carro:{ico:'🚗',tit:'Carro / Veículo'},viagem:{ico:'✈️',tit:'Viagem / Férias'},outro:{ico:'🎯',tit:'Outro Projeto'}};
+  const metaDefs={imovel:{ico:ic('home','ico-lg ico-accent'),tit:'Imóvel / Reforma'},carro:{ico:ic('car','ico-lg ico-bronze'),tit:'Carro / Veículo'},viagem:{ico:ic('plane','ico-lg ico-muted'),tit:'Viagem / Férias'},outro:{ico:ic('target','ico-lg ico-accent'),tit:'Outro Projeto'}};
   const sims=projs.map(p=>({p,s:projectSim(p)}));
   const ativos=projs.filter(p=>p.ativo!==false);
   const totMeta=ativos.reduce((a,p)=>a+(+p.meta||0),0);
@@ -1718,12 +1762,12 @@ function rProjetos(){
   </div></div>
   <div class="panel">
     <div class="bar" style="justify-content:space-between">
-      <div><h2 style="margin:0">🎯 Projetos de Vida & Grandes Conquistas</h2><div class="note" style="margin:2px 0 0">Acompanhe o progresso, combine FGTS de Cristian + Pedro e veja a previsão exata de conclusão.</div></div>
+      <div><h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#target"/></svg> Projetos de Vida & Grandes Conquistas</h2><div class="note" style="margin:2px 0 0">Acompanhe o progresso, combine FGTS de Cristian + Pedro e veja a previsão exata de conclusão.</div></div>
       <div class="bar" style="margin:0">
-        <button class="b" data-act="add-proj" data-tipo="imovel">🏠 + Imóvel (c/ FGTS)</button>
-        <button class="b g" data-act="add-proj" data-tipo="carro">🚗 + Carro</button>
-        <button class="b g" data-act="add-proj" data-tipo="viagem">✈️ + Viagem</button>
-        <button class="b g" data-act="add-proj" data-tipo="outro">🎯 + Outro</button>
+        <button class="b" data-act="add-proj" data-tipo="imovel"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#home"/></svg> + Imóvel (c/ FGTS)</button>
+        <button class="b g" data-act="add-proj" data-tipo="carro"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#car"/></svg> + Carro</button>
+        <button class="b g" data-act="add-proj" data-tipo="viagem"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#plane"/></svg> + Viagem</button>
+        <button class="b g" data-act="add-proj" data-tipo="outro"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#target"/></svg> + Outro</button>
       </div>
     </div>
     <div class="cards" style="margin-bottom:0">
@@ -1735,11 +1779,11 @@ function rProjetos(){
   </div>
   ${projs.length?`<div class="proj-grid">${sims.map(({p,s})=>{
     const md=metaDefs[p.tipo]||metaDefs.outro;
-    const barCol=p.tipo==='carro'?'#D46A3B':p.tipo==='viagem'?'#D3C7AD':p.tipo==='outro'?'#8A8568':'#CE8A39';
+    const barCol=p.tipo==='carro'?'#D46A3B':p.tipo==='viagem'?'#D3C7AD':p.tipo==='outro'?'#CE8A39':'#4FB89A';
     const etaTxt=p.meta<=0?'Defina um valor de meta/entrada para calcular o prazo.':
-      s.etaMonths===0?'<b class="pos">✅ Meta já atingida hoje com saldo + FGTS!</b>':
-      s.etaYm?`🎯 Previsão de atingir 100%: <b>${lab(s.etaYm)}</b> (${s.etaMonths} mês${s.etaMonths>1?'es':''})`:
-      `<span class="neg">⏳ Com o aporte atual, não atinge 100% em 10 anos (em ${lab(s.atTarget.ym)}: ${brl(s.atTarget.totalNoAlvo)}).</span>`;
+      s.etaMonths===0?'<b class="pos"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#check-circle"/></svg> Meta já atingida hoje com saldo + FGTS!</b>':
+      s.etaYm?`<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#target"/></svg> Previsão de atingir 100%: <b>${lab(s.etaYm)}</b> (${s.etaMonths} mês${s.etaMonths>1?'es':''})`:
+      `<span class="neg"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clock"/></svg> Com o aporte atual, não atinge 100% em 10 anos (em ${lab(s.atTarget.ym)}: ${brl(s.atTarget.totalNoAlvo)}).</span>`;
     return `<div class="proj-card ${esc(p.tipo||'outro')}" data-proj-id="${p.id}">
       <div class="bar" style="justify-content:space-between;margin-bottom:6px">
         <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:180px">
@@ -1759,7 +1803,7 @@ function rProjetos(){
       <div class="proj-prog"><div class="proj-bar" style="width:${s.pctHoje}%;background:${barCol}"></div></div>
       <div class="note" style="margin-bottom:4px">${etaTxt}</div>
       ${s.atTarget&&p.meta>0?`<div class="note">Em <b>${lab(s.atTarget.ym)}</b>: projetado <b>${brl(s.atTarget.totalNoAlvo)}</b> (Saldo ${brl(s.atTarget.saldoProj)}${s.atTarget.fgtsNoAlvo?` + FGTS ${brl(s.atTarget.fgtsNoAlvo)}`:''})${s.atTarget.faltaNoAlvo>0?` · faltam <b class="neg">${brl(s.atTarget.faltaNoAlvo)}</b>`:' · <b class="pos">meta coberta ✓</b>'}</div>`:''}
-      ${s.finEst?`<div class="note" style="margin-top:4px;color:var(--petrol-dark)">🏦 Ref. financiamento de ${brl(s.finEst.financ)} (${s.finEst.prazo}x a ${s.finEst.taxaPct}% a.m.): <b>~${brl(s.finEst.pmt)}/mês</b></div>`:''}
+      ${s.finEst?`<div class="note" style="margin-top:4px;color:var(--petrol-dark)"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> Ref. financiamento de ${brl(s.finEst.financ)} (${s.finEst.prazo}x a ${s.finEst.taxaPct}% a.m.): <b>~${brl(s.finEst.pmt)}/mês</b></div>`:''}
       <div class="proj-fields">
         <label>Responsável / Rateio<select data-pf="quem">${quemOpts(p.quem||'Conjunto')}</select></label>
         <label>Meta / Entrada (R$)<input type="number" step="100" data-pf="meta" value="${p.meta||0}"></label>
@@ -1777,7 +1821,7 @@ function rProjetos(){
           <label class="note" style="display:inline-flex;align-items:center;gap:4px">Limite FGTS (0=todo)<input type="number" step="500" data-pf="fgtsUso" value="${p.fgtsUso||0}" style="width:105px"></label>`:''}
       </div>
     </div>`;
-  }).join('')}</div>`:`<div class="panel"><div class="note">Nenhum Projeto de Vida cadastrado ainda. Clique em <b>🏠 + Imóvel (c/ FGTS)</b>, <b>🚗 + Carro</b> ou <b>✈️ + Viagem</b> acima para começar a simular suas conquistas!</div></div>`}`;
+  }).join('')}</div>`:`<div class="panel">${emptyState('target','Nenhum Projeto de Vida cadastrado','Use os botões Imóvel (c/ FGTS), Carro ou Viagem acima para simular prazos e aportes das suas próximas conquistas.')}</div>`}`;
 }
 
 function scenario(){
@@ -1795,9 +1839,9 @@ function scenario(){
 function cenNav(){
   return `<div class="bar" style="justify-content:space-between;margin-bottom:12px">
     <div class="seg-bar">
-      <button data-act="cenmode" data-mode="cen" class="${cenMode==='cen'?'on':''}">📊 Cenários de Fluxo</button>
-      <button data-act="cenmode" data-mode="amort" class="${cenMode==='amort'?'on':''}">🏦 Quitação & Amortização</button>
-      <button data-act="cenmode" data-mode="fire" class="${cenMode==='fire'?'on':''}">🔥 Independência Financeira (FIRE)</button>
+      <button data-act="cenmode" data-mode="cen" class="${cenMode==='cen'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Cenários de Fluxo</button>
+      <button data-act="cenmode" data-mode="amort" class="${cenMode==='amort'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> Quitação & Amortização</button>
+      <button data-act="cenmode" data-mode="fire" class="${cenMode==='fire'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#flame"/></svg> Independência Financeira (FIRE)</button>
     </div>
     <span class="note">Simuladores estratégicos — não alteram seus dados reais.</span>
   </div>`;
@@ -1923,10 +1967,10 @@ function rAmort(){
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
       <div>
-        <h2 style="margin:0">🏦 Simulador de Quitação Antecipada &amp; Amortização</h2>
-        <div class="note" style="margin:2px 0 0">${isVeh?'🚗 Financiamento de veículo: simule adiantar parcelas ou amortizar com recursos próprios (FGTS é exclusivo para financiamento imobiliário SFH).':'Descubra quanto você economiza em juros adiantando parcelas ou amortizando com aporte extra / FGTS.'}</div>
+        <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> Simulador de Quitação Antecipada &amp; Amortização</h2>
+        <div class="note" style="margin:2px 0 0">${isVeh?'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#car"/></svg> Financiamento de veículo: simule adiantar parcelas ou amortizar com recursos próprios (FGTS é exclusivo para financiamento imobiliário SFH).':'Descubra quanto você economiza em juros adiantando parcelas ou amortizando com aporte extra / FGTS.'}</div>
       </div>
-      ${(!isVeh&&fgtsTot>0&&simTipo==='valor')?`<button class="b g" data-act="amort-use-fgts" data-val="${fgtsTot.toFixed(2)}">⚡ Simular usando FGTS (${brl(fgtsTot)})</button>`:''}
+      ${(!isVeh&&fgtsTot>0&&simTipo==='valor')?`<button class="b g" data-act="amort-use-fgts" data-val="${fgtsTot.toFixed(2)}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Simular usando FGTS (${brl(fgtsTot)})</button>`:''}
     </div>
     ${loans.length?`<div class="bar" style="margin-bottom:10px">
       <label class="note" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%"><b>Contrato carregado:</b>
@@ -1937,8 +1981,8 @@ function rAmort(){
     </div>`:''}
     <div class="bar" style="margin-bottom:12px">
       <div class="seg-bar">
-        <button type="button" data-act="amort-tipo" data-tipo="parcelas" class="${simTipo==='parcelas'?'on':''}">⚡ Adiantar N parcelas (estilo banco)</button>
-        <button type="button" data-act="amort-tipo" data-tipo="valor" class="${simTipo==='valor'?'on':''}">💰 Amortizar por valor (R$)</button>
+        <button type="button" data-act="amort-tipo" data-tipo="parcelas" class="${simTipo==='parcelas'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Adiantar N parcelas (estilo banco)</button>
+        <button type="button" data-act="amort-tipo" data-tipo="valor" class="${simTipo==='valor'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Amortizar por valor (R$)</button>
       </div>
     </div>
     <div class="fire-grid">
@@ -1998,13 +2042,13 @@ function rAmortResults(simTipo,sim,ps,isConj){
     return `<div class="cards">
       <div class="card"><small>Valor para pagar hoje (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</small><b>${brl(ps.custoHoje)}</b><small class="sub">${isConj?`50/50: <b>${brl(ps.custoHoje/2)}</b> de cada um`:'100% individual'}${ps.restituicaoSeguro>0?` · Líquido c/ seguro: <b class="pos">~${brl(ps.custoLiquido)}</b>`:''}</small></div>
       <div class="card c-pos"><small>Desconto / Economia em juros</small><b class="pos">${brl(ps.descontoTotal)} (${ps.descontoPct}% off)</b><small class="sub">Valor nominal: ${brl(ps.nominal)} → Hoje: ${brl(ps.custoHoje)}</small></div>
-      <div class="card c-pos"><small>Novo prazo após adiantamento</small><b>${ps.isQuitacaoTotal?'Quitado hoje! 🎉':`${ps.restamApos} parcela(s)`}</b><small class="sub">${ps.isQuitacaoTotal?`Elimina todas as ${ps.rem} parcelas restantes`:`De ${ps.rem}x (${lab(ps.fimOrig)}) → ${ps.restamApos}x (${lab(ps.novoFimYm)})`}</small></div>
+      <div class="card c-pos"><small>Novo prazo após adiantamento</small><b>${ps.isQuitacaoTotal?'Quitado hoje! ':`${ps.restamApos} parcela(s)`}</b><small class="sub">${ps.isQuitacaoTotal?`Elimina todas as ${ps.rem} parcelas restantes`:`De ${ps.rem}x (${lab(ps.fimOrig)}) → ${ps.restamApos}x (${lab(ps.novoFimYm)})`}</small></div>
       <div class="card">${ps.restituicaoSeguro>0
         ?`<small>Restituição est. Seguro Prestamista</small><b class="pos">~${brl(ps.restituicaoSeguro)}</b><small class="sub">Proporcional às ${ps.rem} parcelas restantes na quitação total</small>`
         :`<small>Retorno sobre o valor aplicado</small><b>${ps.custoHoje>0?Math.round((ps.descontoTotal/ps.custoHoje)*100)+'%':'–'}</b><small class="sub">Economia de juros garantida por real pago hoje</small>`}</div>
     </div>
     <div class="panel">
-      <h2>📋 Parcelas selecionadas para adiantamento (${ps.ordem==='ultimas'?'da última para a primeira':'das próximas em diante'})</h2>
+      <h2><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clipboard"/></svg> Parcelas selecionadas para adiantamento (${ps.ordem==='ultimas'?'da última para a primeira':'das próximas em diante'})</h2>
       <div class="tw" style="max-height:360px"><table>
         <tr><th class="l">Parcela</th><th class="l">Vencimento</th><th>Valor original</th><th>Desconto de juros</th><th>Valor hoje</th>${isConj?'<th>Cada um (50%)</th>':''}</tr>
         ${ps.rows.map(r=>`<tr>
@@ -2069,8 +2113,8 @@ function drawAmort(){
   const L=Array.from({length:maxM},(_,i)=>i===0?'Hoje':lab(addM(S.settings.base,i-1)));
   const pad=arr=>Array.from({length:maxM},(_,i)=>arr[i]!=null?arr[i]:0);
   charts.push(new Chart(c,{type:'line',data:{labels:L,datasets:[
-    {label:'Sem amortizar (Original)',data:pad(sim.orig.path),borderColor:'rgba(211,199,173,0.55)',borderDash:[5,4],pointRadius:0,tension:.18},
-    {label:'Com adiantamento / amortização',data:pad(sim.novo.path),borderColor:'#CE8A39',backgroundColor:'rgba(206,138,57,0.12)',fill:true,borderWidth:3,pointRadius:0,tension:.18}]},
+    {label:'Sem amortizar (Original)',data:pad(sim.orig.path),borderColor:'rgba(211,199,173,0.52)',borderDash:[5,4],pointRadius:0,tension:.18},
+    {label:'Com adiantamento / amortização',data:pad(sim.novo.path),borderColor:'#4FB89A',backgroundColor:'rgba(79,184,154,0.13)',fill:true,borderWidth:3,pointRadius:0,tension:.18}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 function fireDefaults(){
@@ -2112,16 +2156,16 @@ function fireSim(cfg){
 function rFire(){
   const f=S.extras.fire||{},sim=fireSim(f);
   const yrsTxt=sim.fireMonths==null?'Não atinge em 50 anos (aumente aporte ou rentabilidade)':
-    sim.fireMonths===0?'✅ Liberdade Financeira já atingida hoje!':
+    sim.fireMonths===0?'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#check-circle"/></svg> Liberdade Financeira já atingida hoje!':
     `${Math.floor(sim.fireMonths/12)} ano(s) e ${sim.fireMonths%12} mês(es) · <b>${lab(sim.fireYm)}</b> (~${sim.fireIdade} anos)`;
   return `${cenNav()}
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
       <div>
-        <h2 style="margin:0">🔥 Calculadora de Independência Financeira (FIRE)</h2>
+        <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#flame"/></svg> Calculadora de Independência Financeira (FIRE)</h2>
         <div class="note" style="margin:2px 0 0">Calcula o patrimônio necessário para a renda passiva cobrir 100% do custo de vida do casal (Regra dos 4% ajustável).</div>
       </div>
-      <button class="b g" data-act="fire-fill">⚡ Puxar números atuais do casal</button>
+      <button class="b g" data-act="fire-fill"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Puxar números atuais do casal</button>
     </div>
     <div class="fire-grid">
       <label>Custo de vida mensal alvo (R$)<input type="number" step="100" data-fire="gastoMensal" value="${f.gastoMensal||''}" placeholder="${sim.def.custoVida} (atual)"></label>
@@ -2145,8 +2189,8 @@ function drawFire(){
   const sim=fireSim(S.extras.fire||{}),c=document.getElementById('c-fire');if(!c)return;
   const baseYr=+S.settings.base.slice(0,4);
   charts.push(new Chart(c,{type:'line',data:{labels:sim.pts.map(p=>String(baseYr+p.yr)),datasets:[
-    {label:'Patrimônio Projetado (R$ real)',data:sim.pts.map(p=>+p.patr.toFixed(0)),borderColor:'#CE8A39',backgroundColor:'rgba(206,138,57,0.12)',fill:true,borderWidth:3,pointRadius:2,tension:.2},
-    {label:'Meta FIRE',data:sim.pts.map(()=>+sim.target.toFixed(0)),borderColor:'#8A8568',borderDash:[6,4],pointRadius:0}]},
+    {label:'Patrimônio Projetado (R$ real)',data:sim.pts.map(p=>+p.patr.toFixed(0)),borderColor:'#4FB89A',backgroundColor:'rgba(79,184,154,0.13)',fill:true,borderWidth:3,pointRadius:2,tension:.2},
+    {label:'Meta FIRE',data:sim.pts.map(()=>+sim.target.toFixed(0)),borderColor:'#CE8A39',borderDash:[6,4],pointRadius:0}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 function rCen(){
@@ -2174,8 +2218,8 @@ function drawCen(){
   if(cenMode==='fire'){drawFire();return}
   const B=flow(),Sc=scenario(),c=document.getElementById('cc');if(!c)return;
   charts.push(new Chart(c,{type:'line',data:{labels:B.map(r=>lab(r.ym)),datasets:[
-    {label:'Base',data:B.map(r=>r.saldo),borderColor:'rgba(211,199,173,0.58)',borderDash:[5,4],pointRadius:0,tension:.2},
-    {label:'Cenário',data:Sc.map(r=>r.saldo),borderColor:'#CE8A39',borderWidth:3,pointRadius:0,tension:.2}]},
+    {label:'Base',data:B.map(r=>r.saldo),borderColor:'rgba(211,199,173,0.52)',borderDash:[5,4],pointRadius:0,tension:.2},
+    {label:'Cenário',data:Sc.map(r=>r.saldo),borderColor:'#4FB89A',borderWidth:3,pointRadius:0,tension:.2}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 
@@ -2186,8 +2230,8 @@ function rCartao(){
   const primaryId=(cardsList.find(c=>c.status!=='encerrado')||cardsList[0])?.id||'';
   const ironCardsHtml=`<div class="bar" style="justify-content:space-between;margin-bottom:12px">
     <div class="bar" style="margin:0">
-      <button class="b" data-act="go-tab" data-go="imp">📥 Importar Fatura (.xlsx)</button>
-      <button class="b g" data-act="go-tab" data-go="lanc">🔎 Ver todos lançamentos</button>
+      <button class="b" data-act="go-tab" data-go="imp"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#inbox"/></svg> Importar Fatura (.xlsx)</button>
+      <button class="b g" data-act="go-tab" data-go="lanc"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#search"/></svg> Ver todos lançamentos</button>
     </div>
     <span class="note">Clique em um cartão para filtrar os lançamentos dele</span>
   </div>
@@ -2243,7 +2287,7 @@ function rCartao(){
   const s=S.settings;
   const presets=[['Gasolina','Transporte'],['Alimentação fora','Alimentação'],['Mercado','Mercado'],['Delivery / iFood','Alimentação'],['Farmácia','Saúde'],['Lazer','Lazer']];
   const varPanel=`<details class="acc" ${vActiveN?'open':''}>
-    <summary><span>📌 Estimativas de gastos variáveis futuros (${vActiveN} ativa(s))</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pin"/></svg> Estimativas de gastos variáveis futuros (${vActiveN} ativa(s))</span></summary>
     <div class="acc-body">
       <div class="bar" style="justify-content:space-between;margin-bottom:8px">
         <span class="note" style="margin:0">Opcional: adicione uma previsão mensal para gastos variáveis (Gasolina, Mercado, Delivery…) nos próximos meses.</span>
@@ -2275,7 +2319,7 @@ function rCartao(){
   <tr class="tot"><td class="l">PROGRAMADO NO CARTÃO (parcelas + fixas + assinaturas)</td><td></td><td></td>${comp.map(v=>`<td>${num(v)}</td>`).join('')}</tr>
   <tr class="sec"><td colspan="${Ms.length+3}">Variáveis já lançadas em ${lab(Ms[0])} e Estimativas manuais (meses seguintes)</td></tr>
   <tr><td class="l">Variáveis já lançadas na fatura (${lab(Ms[0])})</td><td class="l">–</td><td></td><td>${num(realVar0)}</td>${Ms.slice(1).map(()=>`<td></td>`).join('')}</tr>
-  ${vRows.map(r=>`<tr><td class="l">📌 ${esc(r.v.nome)} (estimativa)</td><td class="l"><span class="tag t-${r.v.quem}">${r.v.quem}${r.v.quem==='Conjunto'?' (50/50)':''}</span></td><td class="l">${r.v.fim?lab(r.v.fim):''}</td>${r.vals.map(v=>`<td>${v?num(v):''}</td>`).join('')}</tr>`).join('')}
+  ${vRows.map(r=>`<tr><td class="l"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pin"/></svg> ${esc(r.v.nome)} (estimativa)</td><td class="l"><span class="tag t-${r.v.quem}">${r.v.quem}${r.v.quem==='Conjunto'?' (50/50)':''}</span></td><td class="l">${r.v.fim?lab(r.v.fim):''}</td>${r.vals.map(v=>`<td>${v?num(v):''}</td>`).join('')}</tr>`).join('')}
   <tr class="tot"><td class="l">TOTAL DOS CARTÕES</td><td></td><td></td>${comp.map((v,k)=>`<td>${num(v+vt[k])}</td>`).join('')}</tr>
   </table></div></div>`+varPanel;
 }
@@ -2508,7 +2552,7 @@ function activeLoans(refYm=S.settings.base){
 }
 function rFora(){
   const ref=F.om||S.settings.base,Ms=allMonths(),items=S.off;
-  const st=o=>o.inicio>ref?['futuro','rgba(206,138,57,0.16)','var(--accent)']:(o.fim&&o.fim<ref?['encerrado','rgba(211,199,173,0.12)','var(--muted)']:['ativo','rgba(107,103,81,0.22)','var(--pos)']);
+  const st=o=>o.inicio>ref?['futuro','rgba(79,184,154,0.16)','var(--accent)']:(o.fim&&o.fim<ref?['encerrado','rgba(211,199,173,0.12)','var(--muted)']:['ativo','rgba(31,111,92,0.22)','var(--pos)']);
   const act=o=>offActive(o,ref);
   const counts=o=>offCounts(o,ref);
   const rec=items.filter(o=>o.kind==='receita'),des=items.filter(o=>o.kind!=='receita');
@@ -2520,27 +2564,27 @@ function rFora(){
   const indDes=fora-conjDes;
   const loans=activeLoans(ref);
   const loansPanel=loans.length?`<div class="sec-lbl">Acompanhamento de Financiamentos &amp; Acordos</div>
-  <div class="note" style="margin:-4px 0 12px">🔗 Estes cartões acompanham diretamente os itens já cadastrados em <b>Contas Fixas &amp; Compromissos</b> acima — <b>não somam em dobro</b> nos totais do mês.</div>
+  <div class="note" style="margin:-4px 0 12px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#link"/></svg> Estes cartões acompanham diretamente os itens já cadastrados em <b>Contas Fixas &amp; Compromissos</b> acima — <b>não somam em dobro</b> nos totais do mês.</div>
   <div class="loan-grid">${loans.map(l=>{
-    const ico=/carro|veic|moto|auto|kicks|nissan/i.test(l.o.nome+' '+l.o.cat+' '+(l.c?.veiculo||''))?'🚗':/imovel|casa|apart/i.test(l.o.nome)?'🏠':'📄';
+    const ico=/carro|veic|moto|auto|kicks|nissan/i.test(l.o.nome+' '+l.o.cat+' '+(l.c?.veiculo||''))?ic('car','ico-accent'):/imovel|casa|apart/i.test(l.o.nome)?ic('home','ico-accent'):ic('file-text','ico-muted');
     const oq=offQuem(l.o,ref),ov=hasQuemOverride(l.o,ref),isConj=oq==='Conjunto',onCard=isOffOnCard(l.o),c=l.c;
     const ac=acordoStats(l.o,ref);
     const subParts=[
       c?.placa?`${esc(c.placa)}${c.anoFab&&c.anoMod?` (${c.anoFab}/${c.anoMod})`:''}`:'',
       c?.credor?esc(c.credor):'',
-      ov?`<b>🤝 ${esc(oq)} 100% em ${lab(ref)} (acordo)</b>`:`${esc(oq)}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''}`,
-      onCard?'<b>💳 Pago no cartão</b>':`Pago por: <b>${esc(l.o.pagoPor||'Cristian')}</b>`,
+      ov?`<b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> ${esc(oq)} 100% em ${lab(ref)} (acordo)</b>`:`${esc(oq)}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''}`,
+      onCard?'<b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Pago no cartão</b>':`Pago por: <b>${esc(l.o.pagoPor||'Cristian')}</b>`,
       l.o.venc?`Venc. dia ${l.o.venc}`:'',
       l.ant?`${l.ant} antecipada(s)`:'',
-      `🔗 Conta fixa em ${esc(l.o.cat||'Transporte')}`
+      `<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#link"/></svg> Conta fixa em ${esc(l.o.cat||'Transporte')}`
     ].filter(Boolean).join(' · ');
     const oppBox=(l.hasRate&&!l.quitado)?`<div class="loan-opp">
-      <div><b>💡 Antecipar última parcela (${l.total}ª) hoje:</b> <span class="pos"><b>~${brl(l.custoAnteciparUltima)}</b></span> <span class="note">(economia de <b>${brl(l.econAnteciparUltima)}</b> · <b>${l.econAnteciparPct}% off</b> na Tabela ${esc(c?.sistema||'PRICE')} a ${l.taxaMensal.toFixed(2).replace('.',',')}% a.m.)</span></div>
-      <div><b>💰 Quitação total estimada hoje:</b> <b>~${brl(l.pvHoje)}</b> <span class="note">(economiza <b>${brl(l.jurosRestantes)}</b> em juros vs nominal ${brl(l.restVal)}${l.restituicaoSeguro>0?` · + restituição est. seguro prestamista <b>~${brl(l.restituicaoSeguro)}</b> → líquido <b class="pos">~${brl(l.quitacaoLiquida)}</b>`:''})</span></div>
+      <div><b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#lightbulb"/></svg> Antecipar última parcela (${l.total}ª) hoje:</b> <span class="pos"><b>~${brl(l.custoAnteciparUltima)}</b></span> <span class="note">(economia de <b>${brl(l.econAnteciparUltima)}</b> · <b>${l.econAnteciparPct}% off</b> na Tabela ${esc(c?.sistema||'PRICE')} a ${l.taxaMensal.toFixed(2).replace('.',',')}% a.m.)</span></div>
+      <div><b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Quitação total estimada hoje:</b> <b>~${brl(l.pvHoje)}</b> <span class="note">(economiza <b>${brl(l.jurosRestantes)}</b> em juros vs nominal ${brl(l.restVal)}${l.restituicaoSeguro>0?` · + restituição est. seguro prestamista <b>~${brl(l.restituicaoSeguro)}</b> → líquido <b class="pos">~${brl(l.quitacaoLiquida)}</b>`:''})</span></div>
     </div>`:'';
     const acordoBanner=ac?`<div class="loan-acordo-box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <b>🤝 ${esc(ac.a.titulo||'Acordo do Casal — Compensação')}</b>
+        <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> ${esc(ac.a.titulo||'Acordo do Casal — Compensação')}</b>
         <span class="due-badge ${ac.soloFaltam===0?'due-ok':'due-soon'}">${ac.soloFaltam===0?'Compensação concluída ✓':`${ac.soloFeitas}/${ac.soloTotal} parc. solo · volta 50/50 em ${ac.voltaNormalYm?lab(ac.voltaNormalYm):'–'}`}</span>
       </div>
       <div class="note" style="margin:2px 0 6px">${ac.total>0?`Custos iniciais: Cristian <b>${brl(ac.sumC)}</b> · Pedro <b>${brl(ac.sumP)}</b> · 50% cada <b>${brl(ac.cada)}</b> · Saldo inicial <b>${brl(Math.abs(ac.saldoIni))}</b>. `:''}${ac.soloTotal>0?`Cada parcela 100% ${esc(ac.pagadorSolo)} abate <b>${brl(ac.abatePorParcela)}</b> (50% da parcela) → ${ac.soloTotal}× = <b>${brl(ac.abateTotal)}</b>.`:''}</div>
@@ -2552,7 +2596,7 @@ function rFora(){
         return `<span class="acordo-chip ${isSolo?(done?'done':isNow?'now':'solo'):'split'}" title="${esc(m.nota||'')}">${stIco} ${lab(m.ym)}: <b>${isSolo?`100% ${esc(m.quem)}`:'50/50'}</b>${m.nota?` <small>(${esc(m.nota)})</small>`:''}</span>`;
       }).join('')}${ac.voltaNormalYm?`<span class="acordo-chip back">→ ${lab(ac.voltaNormalYm)}+: <b>Conjunto 50/50</b></span>`:''}</div>`:''}
     </div>`:'';
-    const acordoDrawer=ac&&(ac.itens.length||ac.a.obs)?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px">🤝 Detalhamento do Acordo (${ac.itens.length} itens iniciais · ${brl(ac.total)})</summary><div class="acc-body" style="padding:12px">
+    const acordoDrawer=ac&&(ac.itens.length||ac.a.obs)?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> Detalhamento do Acordo (${ac.itens.length} itens iniciais · ${brl(ac.total)})</summary><div class="acc-body" style="padding:12px">
       ${ac.a.obs?`<div class="note" style="margin:0 0 10px"><b>Regra combinada:</b> ${esc(ac.a.obs)}</div>`:''}
       ${ac.itens.length?`<div class="tw" style="max-height:280px"><table>
         <tr><th class="l">Item (Entrada / Manutenção)</th><th class="l">Quem pagou</th><th>Valor</th></tr>
@@ -2561,10 +2605,10 @@ function rFora(){
       </table></div>`:''}
     </div></details>`:'';
     const cobHtml=(c?.coberturas||[]).length?`<ul class="det-list">${c.coberturas.map(cb=>`<li><span><b>${esc(cb.tipo||'')}</b>${cb.max_parcelas?` (até ${cb.max_parcelas} parc.)`:''}${cb.carencia_dias?` · carência ${cb.carencia_dias}d`:''}${cb.franquia_itt_dias?` · franquia ${cb.franquia_itt_dias}d`:''}</span><b>${cb.limite?`Limite ${brl(cb.limite)}`:''}${cb.premio?` · prêmio ${brl(cb.premio)}`:''}</b></li>`).join('')}</ul>`:'';
-    const contractDrawer=c?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px">📋 Ficha completa do contrato, taxas &amp; seguro prestamista</summary><div class="acc-body" style="padding:12px">
+    const contractDrawer=c?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clipboard"/></svg> Ficha completa do contrato, taxas &amp; seguro prestamista</summary><div class="acc-body" style="padding:12px">
       <div class="loan-sheet">
         <div class="det-box">
-          <h4>💰 Raio-X Financeiro (${esc(c.sistema||'PRICE')})</h4>
+          <h4><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Raio-X Financeiro (${esc(c.sistema||'PRICE')})</h4>
           <ul class="det-list">
             ${c.valorVista?`<li><span>Valor do veículo à vista</span><b>${brl(c.valorVista)}</b></li>`:''}
             ${c.entrada?`<li><span>Entrada paga</span><b>${brl(c.entrada)}</b></li>`:''}
@@ -2578,7 +2622,7 @@ function rFora(){
           ${c.amortizacaoRegra?`<div class="note" style="margin-top:6px"><b>Regra de antecipação:</b> ${esc(c.amortizacaoRegra)}</div>`:''}
         </div>
         <div class="det-box">
-          <h4>🚘 Veículo &amp; Contrato</h4>
+          <h4><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#car"/></svg> Veículo &amp; Contrato</h4>
           <ul class="det-list">
             ${c.veiculo?`<li><span>Veículo</span><b>${esc(c.veiculo)}</b></li>`:''}
             ${(c.anoFab||c.cor||c.combustivel)?`<li><span>Ano / Cor / Combustível</span><b>${[c.anoFab&&c.anoMod?`${c.anoFab}/${c.anoMod}`:c.anoFab,c.cor,c.combustivel].filter(Boolean).map(esc).join(' · ')}</b></li>`:''}
@@ -2591,7 +2635,7 @@ function rFora(){
           </ul>
         </div>
         ${(c.seguroPrestamista||c.seguradora)?`<div class="det-box">
-          <h4>🛡️ Seguro Prestamista ${c.restituicaoQuitacao?'<span class="due-badge due-ok" style="font-size:10px">Restituível na quitação</span>':''}</h4>
+          <h4><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#shield"/></svg> Seguro Prestamista ${c.restituicaoQuitacao?'<span class="due-badge due-ok" style="font-size:10px">Restituível na quitação</span>':''}</h4>
           <ul class="det-list">
             ${c.seguradora?`<li><span>Seguradora</span><b>${esc(c.seguradora)}</b></li>`:''}
             ${c.seguroPrestamista?`<li><span>Prêmio total (embutido)</span><b>${brl(c.seguroPrestamista)}</b></li>`:''}
@@ -2604,13 +2648,31 @@ function rFora(){
         </div>`:''}
       </div>
     </div></details>`:'';
+    const isVeh=isVehicleLoan(l.o);
+    const vehMedia=isVeh?`<div class="loan-media">
+      ${l.o.foto?`<img src="${l.o.foto}" alt="${esc(l.o.nome)}">`:CAR_LINE_ART}
+      <label class="loan-photo-btn" title="Foto privada salva apenas nos seus dados (nunca vai ao GitHub)">
+        ${ic('camera','ico-xs')} ${l.o.foto?'Trocar foto':'Foto do veículo'}
+        <input type="file" accept="image/*" data-loan-photo="${l.o.id}" hidden>
+      </label>
+      ${l.o.foto?`<button type="button" class="loan-photo-btn" style="right:auto;left:10px" data-act="loan-photo-del" data-id="${l.o.id}" title="Remover foto">${ic('trash','ico-xs')}</button>`:''}
+      <div class="loan-media-bar">
+        <div class="loan-media-meta">
+          <b>${esc(c?.veiculo||l.o.nome)}</b>
+          <span>${[c?.anoFab&&c?.anoMod?`${c.anoFab}/${c.anoMod}`:'',c?.cor||'',`${l.pagas}/${l.total} parcelas (${l.pct}%)`].filter(Boolean).join(' · ')}</span>
+        </div>
+        <span class="due-badge ${l.quitado?'due-ok':'due-soon'}">${l.quitado?'Quitado':`Parcela ${l.curNum}/${l.total}`}</span>
+      </div>
+      <div class="loan-media-prog"><span style="width:${l.pct}%"></span></div>
+    </div>`:'';
     return `<div class="loan-card">
+      ${vehMedia}
       <div class="loan-hdr">
         <div>
           <div class="loan-title">${ico} ${esc(l.o.nome)}</div>
           <div class="loan-sub">${subParts}</div>
         </div>
-        <span class="due-badge ${l.quitado?'due-ok':'due-soon'}">${l.quitado?'Quitado ✓':`Parcela ${l.curNum}/${l.total}`}</span>
+        ${isVeh?'':`<span class="due-badge ${l.quitado?'due-ok':'due-soon'}">${l.quitado?'Quitado ✓':`Parcela ${l.curNum}/${l.total}`}</span>`}
       </div>
       <div>
         <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
@@ -2629,23 +2691,23 @@ function rFora(){
       ${acordoBanner}
       <div class="bar" style="margin:0">
         ${!l.quitado&&!onCard&&offActive(l.o,ref)?`<button class="b ${l.curPaid?'g':''}" data-act="quick-pay" data-id="${l.o.id}" data-ym="${ref}" style="padding:5px 10px;font-size:12px" ${l.curPaid?'disabled':''}>${l.curPaid?`✓ ${lab(ref)} paga`:`✓ Marcar ${lab(ref)} paga`}</button>`:''}
-        ${!l.quitado?`<button class="b g" data-act="loan-antecipar" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px" title="Abate 1 parcela do final do contrato">⚡ Antecipar 1 parcela</button>`:''}
-        <button class="b g" data-act="loan-amort" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">🧪 Simular quitação</button>
-        <button class="b g" data-act="loan-contract" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${c?'✏️ Editar contrato':'📄 Importar contrato'}</button>
-        <button class="b g" data-act="loan-acordo" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${ac?'🤝 Editar acordo':'🤝 Acordo do Casal'}</button>
+        ${!l.quitado?`<button class="b g" data-act="loan-antecipar" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px" title="Abate 1 parcela do final do contrato"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Antecipar 1 parcela</button>`:''}
+        <button class="b g" data-act="loan-amort" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#sliders"/></svg> Simular quitação</button>
+        <button class="b g" data-act="loan-contract" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${c?'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pencil"/></svg> Editar contrato':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#file-text"/></svg> Importar contrato'}</button>
+        <button class="b g" data-act="loan-acordo" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${ac?'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> Editar acordo':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> Acordo do Casal'}</button>
       </div>
       ${acordoDrawer}
       ${contractDrawer}
     </div>`;
   }).join('')}</div>`:'';
   const catOpts=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===(sel||'Outros')?'selected':''}>${esc(c)}</option>`).join('');
-  const pagoPorOpts=sel=>[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','💳 No cartão (já na fatura)']].map(([k,v])=>`<option value="${k}" ${(sel||'Cristian')===k?'selected':''}>${v}</option>`).join('');
+  const pagoPorOpts=sel=>[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> No cartão (já na fatura)']].map(([k,v])=>`<option value="${k}" ${(sel||'Cristian')===k?'selected':''}>${v}</option>`).join('');
   const vencTipoOpts=sel=>Object.entries(VENC_TIPOS).map(([k,v])=>`<option value="${k}" ${(sel||'fixo')===k?'selected':''}>${v}</option>`).join('');
   const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),onCard=isOffOnCard(o),ds=active&&!isRec?dueStatus(o,ref):null,vt=o.vencTipo||'fixo',di=effectiveDateInfo(o,ref),oq=offQuem(o,ref),ov=hasQuemOverride(o,ref);return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':onCard?'opacity:.8':''}">
    <td class="l"><input class="d" data-f="nome" value="${esc(o.nome)}"></td>
-   ${isRec?'':`<td class="l">${onCard?'<span class="due-badge due-later" title="Pago no cartão — não soma em dobro">💳 Cartão</span>':active?`<input type="checkbox" data-paid="${o.id}" data-ym="${ref}" ${ok?'checked':''} title="Marcar como pago em ${lab(ref)}">`:'–'}</td>`}
+   ${isRec?'':`<td class="l">${onCard?'<span class="due-badge due-later" title="Pago no cartão — não soma em dobro"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Cartão</span>':active?`<input type="checkbox" data-paid="${o.id}" data-ym="${ref}" ${ok?'checked':''} title="Marcar como pago em ${lab(ref)}">`:'–'}</td>`}
    ${isRec?'':`<td class="l"><select data-f="cat">${catOpts(o.cat)}</select></td>`}
-   <td class="l"><select data-f="quem">${quemOpts(o.quem)}</select>${ov?`<div style="margin-top:2px"><span class="pill-orig" style="margin:0;color:var(--accent)" title="Neste mês (${lab(ref)}) vale o acordo de rateio especial">🤝 ${esc(oq)} em ${lab(ref)}</span></div>`:''}</td>
+   <td class="l"><select data-f="quem">${quemOpts(o.quem)}</select>${ov?`<div style="margin-top:2px"><span class="pill-orig" style="margin:0;color:var(--accent)" title="Neste mês (${lab(ref)}) vale o acordo de rateio especial"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> ${esc(oq)} em ${lab(ref)}</span></div>`:''}</td>
    ${isRec?'':`<td class="l"><select data-f="pagoPor" title="De qual conta/salário sai o pagamento (ou se já é pago no cartão)">${pagoPorOpts(o.pagoPor)}</select></td>`}
    <td><input type="number" step="0.01" data-f="valor" value="${o.valor}"></td>
    <td class="l"><div style="display:inline-flex;align-items:center;gap:5px">
@@ -2666,7 +2728,7 @@ function rFora(){
     <div class="bar" style="margin:0"><b>Mês de referência ${infoTip()}</b><select id="fom">${Ms.map(m=>`<option value="${m}" ${m===ref?'selected':''}>${lab(m)}</option>`).join('')}</select></div>
     <div class="bar" style="margin:0">
       <button class="b" data-act="add-off" data-cat="Outros" data-kind="despesa">+ Nova Despesa</button>
-      <button class="b g" data-act="add-loan">🚗 + Financiamento</button>
+      <button class="b g" data-act="add-loan"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#car"/></svg> + Financiamento</button>
       <button class="b g" data-act="add-off" data-cat="Renda" data-kind="receita" data-quem="Cristian">+ Nova Renda</button>
       <button class="b g" data-act="add-cat">+ Nova categoria</button>
     </div>
@@ -2680,17 +2742,17 @@ function rFora(){
   ${dueAlertsPanel(ref,true)}
   <div class="sec-lbl">Rendas &amp; Contas Recorrentes</div>
   <div class="panel">
-    <div class="bar" style="justify-content:space-between"><h2 style="margin:0">💰 Rendas (Entradas) <span class="note">· ${brl(renda)} em ${lab(ref)}</span></h2>
+    <div class="bar" style="justify-content:space-between"><h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#wallet"/></svg> Rendas (Entradas) <span class="note">· ${brl(renda)} em ${lab(ref)}</span></h2>
       <button class="b g" data-act="add-off" data-cat="Renda" data-kind="receita" data-quem="Cristian">+ Adicionar Renda</button>
     </div>
-    <div class="note" style="margin-bottom:8px">💡 Em <b>Dia / Regra</b>: use <b>5º dia útil</b> (ex.: Cristian em 07/12) ou <b>Últ. dia (mês ant.)</b> (ex.: Pedro recebe em 30/11 para pagar as contas de dez/26).</div>
+    <div class="note" style="margin-bottom:8px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#lightbulb"/></svg> Em <b>Dia / Regra</b>: use <b>5º dia útil</b> (ex.: Cristian em 07/12) ou <b>Últ. dia (mês ant.)</b> (ex.: Pedro recebe em 30/11 para pagar as contas de dez/26).</div>
     ${recSorted.length?`<div class="tw"><table><tr><th class="l">Nome</th><th class="l">Quem</th><th>Valor</th><th class="l">Dia / Regra</th><th class="l">Frequência</th><th class="l">Início</th><th class="l">Fim</th><th>Parc.</th><th>Reaj. %</th><th></th><th></th></tr>${recSorted.map(o=>row(o,true)).join('')}</table></div>`:'<div class="note">Nenhuma renda cadastrada.</div>'}
   </div>
   <div class="panel">
-    <div class="bar" style="justify-content:space-between"><h2 style="margin:0">🧾 Contas Fixas &amp; Compromissos <span class="note">· ${brl(fora)} fora do cartão em ${lab(ref)}${onCardDes.length?` · ${onCardDes.length} já no cartão (não duplicam)`:''}</span></h2>
+    <div class="bar" style="justify-content:space-between"><h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#receipt"/></svg> Contas Fixas &amp; Compromissos <span class="note">· ${brl(fora)} fora do cartão em ${lab(ref)}${onCardDes.length?` · ${onCardDes.length} já no cartão (não duplicam)`:''}</span></h2>
       <button class="b g" data-act="add-off" data-cat="Outros" data-kind="despesa">+ Adicionar Despesa</button>
     </div>
-    <div class="note" style="margin-bottom:8px">💡 Em <b>Pago por</b>: escolha <b>Pedro (conta/salário)</b> para abater do Pix (ex.: SulAmérica) ou <b>💳 No cartão (já na fatura)</b> para manter o controle de contas fixas pagas no cartão (ex.: Seguro do Carro, Internet, PUC) <b>sem somar em dobro</b>.</div>
+    <div class="note" style="margin-bottom:8px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#lightbulb"/></svg> Em <b>Pago por</b>: escolha <b>Pedro (conta/salário)</b> para abater do Pix (ex.: SulAmérica) ou <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> No cartão (já na fatura)</b> para manter o controle de contas fixas pagas no cartão (ex.: Seguro do Carro, Internet, PUC) <b>sem somar em dobro</b>.</div>
     ${desGroups.length?`<div class="tw"><table>
       <tr><th class="l">Nome</th><th class="l">Pago</th><th class="l">Categoria</th><th class="l">Quem</th><th class="l">Pago por</th><th>Valor</th><th class="l">Venc. / Regra</th><th class="l">Freq.</th><th class="l">Início</th><th class="l">Fim</th><th>Parc.</th><th>Reaj. %</th><th></th><th></th></tr>
       ${desGroups.map(g=>`<tr class="sec"><td colspan="14"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(g.c)} · ${brl(tot(g.l))} fora do cartão em ${lab(ref)}</span><button class="b g" data-act="add-off" data-cat="${esc(g.c)}" data-kind="despesa" style="padding:2px 8px;font-size:11px">+ ${esc(g.c)}</button></div></td></tr>${g.l.map(o=>row(o,false)).join('')}`).join('')}
@@ -2888,7 +2950,7 @@ function rIrpf(){
       <td class="l"><select data-irpf-benef="${esc(i.keyId)}">
         <option value="Cristian" ${i.benef==='Cristian'?'selected':''}>CPF Cristian</option>
         <option value="Pedro" ${i.benef==='Pedro'?'selected':''}>CPF Pedro</option>
-        <option value="Definir" ${i.benef==='Definir'?'selected':''}>⚠ Definir CPF</option>
+        <option value="Definir" ${i.benef==='Definir'?'selected':''}> Definir CPF</option>
         <option value="NaoDedutivel" ${i.benef==='NaoDedutivel'?'selected':''}>Não dedutível</option>
       </select></td>
     </tr>`).join('')}</tbody>
@@ -2903,8 +2965,8 @@ function rIrpf(){
         <span class="note">Decred (≥ R$ 5 mil/mês) &amp; e-Financeira — ${yr}</span>
       </div>
       <div class="bar no-print" style="margin:0">
-        <button class="b g" data-act="export-irpf">📊 Exportar Dossiê (.xlsx)</button>
-        <button class="b" data-act="print-irpf">🖨️ Imprimir / PDF</button>
+        <button class="b g" data-act="export-irpf"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Exportar Dossiê (.xlsx)</button>
+        <button class="b" data-act="print-irpf"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#printer"/></svg> Imprimir / PDF</button>
       </div>
     </div>
     <div class="cards" style="margin-bottom:0">
@@ -2941,7 +3003,7 @@ function rIrpf(){
         <b>✓ Recomendado: Reembolso / Rateio de Despesas Comuns</b><br>
         <small>Ressarcimento de faturas e contas compartilhadas não gera acréscimo patrimonial nem fato gerador de <b>ITCMD estadual</b>.</small>
       </div>`:`<div class="${overItcmd?'danger-box':'warn'}">
-        <b>${overItcmd?'⚠️ ALERTA DE ITCMD ESTADUAL':'ℹ️ Monitoramento de ITCMD Estadual'} — ${esc(ufInfo.nome)} (${ufInfo.aliq})</b><br>
+        <b>${overItcmd?'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#alert-triangle"/></svg> ALERTA DE ITCMD ESTADUAL':'<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#info"/></svg> Monitoramento de ITCMD Estadual'} — ${esc(ufInfo.nome)} (${ufInfo.aliq})</b><br>
         <small>${esc(ufInfo.regra)}. Acumulado: <b>${brl(valRef)}</b> ${tetoEfetivo>0?`vs teto de <b>${brl(tetoEfetivo)}</b> (<b>${pctItcmd}%</b>).`:'— <b>sem isenção geral neste estado!</b>'}
         ${overItcmd?'<br><b>Atenção:</b> acima do limite estadual pode incidir ITCMD; avalie usar <b>Reembolso / Rateio</b>.':''}</small>
       </div>`}
@@ -2950,10 +3012,10 @@ function rIrpf(){
     <div class="panel" style="flex:0.95;min-width:290px">
       <div class="bar" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">3. Texto Pronto p/ IRPF</h2>
-        <button class="b no-print" id="btn-copy-irpf" data-act="copy-irpf">📋 Copiar texto</button>
+        <button class="b no-print" id="btn-copy-irpf" data-act="copy-irpf"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clipboard"/></svg> Copiar texto</button>
       </div>
       <div class="note" style="margin-bottom:8px">Ficha: <b>${ir.modo==='doacao'?'Rendimentos Isentos → Código 14 (Doações)':'Rendimentos Isentos / Info. Complementares'}</b></div>
-      ${data.tot.pixVal===0&&data.tot.pedroCalc>0?`<div class="note" style="color:var(--warn);margin-bottom:8px">ℹ️ Sem Pix registrado em ${yr}; usando ${ir.useCalcIfNoPix!==false?'o rateio calculado':'R$ 0,00'}.</div>`:''}
+      ${data.tot.pixVal===0&&data.tot.pedroCalc>0?`<div class="note" style="color:var(--warn);margin-bottom:8px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#info"/></svg> Sem Pix registrado em ${yr}; usando ${ir.useCalcIfNoPix!==false?'o rateio calculado':'R$ 0,00'}.</div>`:''}
       <textarea id="irpf-txt" class="irpf-copy" readonly style="min-height:140px">${esc(txt)}</textarea>
     </div>
   </div>
@@ -2980,7 +3042,7 @@ function rIrpf(){
       </tr></thead>
       <tbody>
         ${data.rows.map(r=>`<tr>
-          <td class="l"><a href="#" data-mes="${r.ym}"><b>${lab(r.ym)}</b></a> <small class="note">(${r.isFrozen?'🔒 fechado':r.isReal?'real':'proj.'})</small></td>
+          <td class="l"><a href="#" data-mes="${r.ym}"><b>${lab(r.ym)}</b></a> <small class="note">(${r.isFrozen?'<svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg> fechado':r.isReal?'real':'proj.'})</small></td>
           <td>${cellN(r.cristianCPF)}</td>
           <td>${cellN(r.pedroInd)}</td>
           <td>${cellN(r.conj50)}</td>
@@ -3015,10 +3077,10 @@ function rIrpf(){
       <label class="note no-print" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" data-irpf="includeProjHealth" ${ir.includeProjHealth?'checked':''}> Incluir meses projetados (${yr})</label>
     </div>
     <div class="cards">
-      <div class="card"><small>🔵 Dedutível — CPF Cristian</small><b>${brl(ded.cTot)}</b><small class="sub">Saúde: ${brl(ded.cSaude)} · Educação: ${brl(ded.cEdu)}</small></div>
-      <div class="card" style="border-top-color:var(--neg)"><small>🟠 Dedutível — CPF Pedro</small><b>${brl(ded.pTot)}</b><small class="sub">Saúde: ${brl(ded.pSaude)} · Educação: ${brl(ded.pEdu)}</small></div>
-      <div class="card ${ded.pendCount?'c-warn':'c-pos'}"><small>🟢 Conjunto pendente de CPF</small><b>${brl(ded.pend)}</b><small class="sub">${ded.pendCount} item(ns) para escolher CPF da NF</small></div>
-      <div class="card"><small>💊 Farmácia / Não dedutível</small><b>${brl(ded.naoDed)}</b><small class="sub">Listados para controle, fora da dedução</small></div>
+      <div class="card"><small><span class="dot dot-c" aria-hidden="true"></span> Dedutível — CPF Cristian</small><b>${brl(ded.cTot)}</b><small class="sub">Saúde: ${brl(ded.cSaude)} · Educação: ${brl(ded.cEdu)}</small></div>
+      <div class="card" style="border-top-color:var(--neg)"><small><span class="dot dot-p" aria-hidden="true"></span> Dedutível — CPF Pedro</small><b>${brl(ded.pTot)}</b><small class="sub">Saúde: ${brl(ded.pSaude)} · Educação: ${brl(ded.pEdu)}</small></div>
+      <div class="card ${ded.pendCount?'c-warn':'c-pos'}"><small><span class="dot dot-j" aria-hidden="true"></span> Conjunto pendente de CPF</small><b>${brl(ded.pend)}</b><small class="sub">${ded.pendCount} item(ns) para escolher CPF da NF</small></div>
+      <div class="card"><small><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#pill"/></svg> Farmácia / Não dedutível</small><b>${brl(ded.naoDed)}</b><small class="sub">Listados para controle, fora da dedução</small></div>
     </div>
     ${dedTable(ded.items,`Nenhuma despesa de Saúde ou Educação identificada em ${yr}. Classifique lançamentos com categoria "Saúde" ou "Educação" para vê-los aqui.`)}
   </div>
@@ -3029,31 +3091,31 @@ function rIrpf(){
         <h2 style="margin:0">5. Saldos em 31/12/${yr} &amp; Bens / Financiamentos no Ano (Bens e Direitos)</h2>
         <div class="note" style="margin:2px 0 0">Informe os saldos dos extratos em 31/12/${yr} (Grupo 06 / 99) e confira os bens/parcelamentos no ano.</div>
       </div>
-      ${pat.est.fgtsC!=null?`<button class="b g no-print" data-act="fill-est-saldos" style="font-size:12px">⚡ Preencher FGTS estimados (${lab(yr+'-12')})</button>`:''}
+      ${pat.est.fgtsC!=null?`<button class="b g no-print" data-act="fill-est-saldos" style="font-size:12px"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Preencher FGTS estimados (${lab(yr+'-12')})</button>`:''}
     </div>
     <div class="irpf-saldo-grid">
       <div class="irpf-saldo-box">
-        <label>🔵 Conta / Poupança 31/12 — Cristian (R$)</label>
+        <label><span class="dot dot-c" aria-hidden="true"></span> Conta / Poupança 31/12 — Cristian (R$)</label>
         <input type="number" step="0.01" data-irpf-saldo="contaC" value="${pat.saved.contaC??''}" placeholder="Informe o extrato 31/12/${yr}">
         ${pat.est.contaCasal!=null?`<div class="note">Saldo projetado do casal em dez/${yr.slice(2)}: <b>${brl(pat.est.contaCasal)}</b></div>`:''}
       </div>
       <div class="irpf-saldo-box">
-        <label>🟠 Conta / Poupança 31/12 — Pedro (R$)</label>
+        <label><span class="dot dot-p" aria-hidden="true"></span> Conta / Poupança 31/12 — Pedro (R$)</label>
         <input type="number" step="0.01" data-irpf-saldo="contaP" value="${pat.saved.contaP??''}" placeholder="Informe o extrato 31/12/${yr}">
         <div class="note">Use o Informe de Rendimentos bancário de 31/12/${yr}.</div>
       </div>
       <div class="irpf-saldo-box">
-        <label>🏦 FGTS em 31/12 — Cristian (R$)</label>
+        <label><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> FGTS em 31/12 — Cristian (R$)</label>
         <input type="number" step="0.01" data-irpf-saldo="fgtsC" value="${pat.saved.fgtsC??''}" placeholder="${pat.est.fgtsC!=null?pat.est.fgtsC.toFixed(2):'Saldo FGTS'}">
         ${pat.est.fgtsC!=null?`<div class="note">Estimativa no Fluxo (31/12): <b>${brl(pat.est.fgtsC)}</b></div>`:'<div class="note">Consulte o extrato analítico no app FGTS.</div>'}
       </div>
       <div class="irpf-saldo-box">
-        <label>🏦 FGTS em 31/12 — Pedro (R$)</label>
+        <label><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> FGTS em 31/12 — Pedro (R$)</label>
         <input type="number" step="0.01" data-irpf-saldo="fgtsP" value="${pat.saved.fgtsP??''}" placeholder="${pat.est.fgtsP!=null?pat.est.fgtsP.toFixed(2):'Saldo FGTS'}">
         ${pat.est.fgtsP!=null?`<div class="note">Estimativa no Fluxo (31/12): <b>${brl(pat.est.fgtsP)}</b></div>`:'<div class="note">Consulte o extrato analítico no app FGTS.</div>'}
       </div>
       <div class="irpf-saldo-box">
-        <label>📈 Reserva / Investimentos 31/12 (${yr})</label>
+        <label><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#trending-up"/></svg> Reserva / Investimentos 31/12 (${yr})</label>
         <input type="number" step="0.01" data-irpf-saldo="invCasal" value="${pat.saved.invCasal??''}" placeholder="${pat.est.invCasal!=null?pat.est.invCasal.toFixed(2):'Aplicações 31/12'}">
         <div class="note">${pat.est.invCasal!=null?`Estimativa planos em 31/12: <b>${brl(pat.est.invCasal)}</b>`:'CDB, Tesouro, Fundos, Ações em 31/12.'} ${pat.hasAny?`· <b>Total informado: ${brl(pat.totInformado)}</b>`:''}</div>
       </div>
@@ -3078,7 +3140,7 @@ function exportIrpfXlsx(yr){
   const rd=v=>typeof v==='number'?+v.toFixed(2):v;
   const rows=[
     ['Mês','Status','Fatura/Contas CPF Cristian','Desp. Indiv. Pedro','50% Conjunto Pedro','Total Calculado Pedro','Transferido por Pedro (Pix)','Data do Pix','Documento / Ref'],
-    ...data.rows.map(r=>[lab(r.ym),r.isFrozen?'Fechado 🔒':r.isReal?'Real':'Projeção',rd(r.cristianCPF),rd(r.pedroInd),rd(r.conj50),rd(r.pedroCalc),rd(r.pixVal),r.pix?.data?fmtDateBR(r.pix.data):'',[r.pix?.codigo,r.pix?.obs].filter(Boolean).join(' · ')]),
+    ...data.rows.map(r=>[lab(r.ym),r.isFrozen?'Fechado <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg>':r.isReal?'Real':'Projeção',rd(r.cristianCPF),rd(r.pedroInd),rd(r.conj50),rd(r.pedroCalc),rd(r.pixVal),r.pix?.data?fmtDateBR(r.pix.data):'',[r.pix?.codigo,r.pix?.obs].filter(Boolean).join(' · ')]),
     ['TOTAL '+yr,'',rd(data.tot.cristianCPF),rd(data.tot.pedroInd),rd(data.tot.conj50),rd(data.tot.pedroCalc),rd(data.tot.pixVal),data.tot.nPix+'/12 meses','']
   ];
   rows.push([],['Texto sugerido para IRPF:',irpfStatementText(yr,data)]);
@@ -3114,7 +3176,7 @@ function rPrem(){
       <h2>Ajuda, Guia de Uso &amp; Celular</h2>
       <div class="note" style="margin-bottom:10px">Explica a <b>Regra de Ouro (100% Individual × 50/50 Conjunto)</b>, a rotina mensal em 4 passos, mapa de abas e instalação no celular.</div>
       <div class="bar" style="margin:0">
-        <button class="b" type="button" data-act="open-guide">📖 Abrir Guia Rápido &amp; Celular</button>
+        <button class="b" type="button" data-act="open-guide"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#book-open"/></svg> Abrir Guia Rápido &amp; Celular</button>
         <button class="b g" type="button" data-act="reset-welcome">Reexibir boas-vindas</button>
       </div>
     </div>
@@ -3125,6 +3187,16 @@ function rPrem(){
         <label>Meses projetados no Cartão</label><input type="number" data-s="horizon" value="${s.horizon}" min="1" max="36">
       </div>
       <div class="note">Fluxo, Geral e Mensal projetam até <b>dezembro do ano seguinte ao mês base</b> (${lab(nextYearDec())}), ajustável no seletor "Projetar até".</div>
+    </div>
+  </div>
+  <div class="sec-lbl">Personalização Visual (privado)</div>
+  <div class="panel">
+    <h2>${ic('image')} Foto da tela de entrada &amp; do veículo</h2>
+    <div class="note" style="margin-bottom:12px">Suas fotos ficam salvas <b>apenas nos seus dados privados</b> (nunca no repositório público do GitHub) e recebem automaticamente o acabamento escuro em Oxford Blue. Para o veículo, use o botão <b>Foto do veículo</b> direto no card do financiamento em <b>Contas &amp; Fixas</b>.</div>
+    <div class="bar" style="margin:0">
+      <label class="b g">${ic('camera','ico-sm')} ${localStorage.getItem('pf-login-cover')?'Trocar foto da tela de entrada':'Escolher foto da tela de entrada'}<input type="file" accept="image/*" id="login-cover-inp" hidden></label>
+      ${localStorage.getItem('pf-login-cover')?`<button class="b r" type="button" data-act="login-cover-del">${ic('trash','ico-sm')} Remover foto de capa</button>`:''}
+      <span class="note" style="margin:0">${localStorage.getItem('pf-login-cover')?'Capa personalizada ativa neste aparelho.':'Usando ilustração minimalista padrão.'}</span>
     </div>
   </div>
   <div class="sec-lbl">Backups &amp; Pontos de Restauração</div>
@@ -3140,7 +3212,7 @@ function rPrem(){
    ${snaps.map(sn=>`<tr data-snap="${sn.id}"><td class="l">${fd(sn.at)}</td><td class="l"><b>${esc(sn.motivo)}</b></td><td class="l">${esc(sn.by||'Local')}</td><td>${sn.txCount}</td><td>${sn.offCount}</td>
    <td><button class="b g" data-act="restore-snap">Restaurar</button> <button class="b r" data-act="del-snap" title="Excluir ponto">×</button></td></tr>`).join('')}</table></div>`:'<div class="note" style="margin-top:8px">Nenhum ponto de restauração salvo ainda.</div>'}</div>
   <details class="acc">
-    <summary><span>⌨️ Atalhos de teclado</span><span class="note">Alt+N · Alt+T · Esc</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#keyboard"/></svg> Atalhos de teclado</span><span class="note">Alt+N · Alt+T · Esc</span></summary>
     <div class="acc-body">
       <div class="note">• <code>Alt + N</code>: Abrir modal de novo lançamento rápido (Cartão, Fora do cartão ou Estimativa futura)<br>• <code>Alt + T</code>: Alternar entre modo claro e modo escuro<br>• <code>Esc</code>: Fechar modal rápido, menu ou limpar seleção em lote</div>
     </div>
@@ -3317,6 +3389,15 @@ function bind(m){
   const ms=m.querySelector('#msel');if(ms)ms.addEventListener('change',()=>{MS=ms.value;render()});
   const cr=m.querySelector('#cenreset');if(cr)cr.addEventListener('click',()=>{S.extras.cen={moradiaPct:0,rendaPct:0,varPct:0,extra:0,extraDe:'',quitarId:'',quitarMes:''};save();render()});
   const ij=m.querySelector('#impj');if(ij)ij.addEventListener('change',()=>ij.files[0].text().then(t=>{saveSnap('Antes de importar backup JSON');S=mig(JSON.parse(t));save();render()}));
+  m.querySelectorAll('[data-loan-photo]').forEach(inp=>inp.addEventListener('change',async()=>{
+    const f=inp.files?.[0];if(!f)return;
+    const o=S.off.find(x=>String(x.id)===String(inp.dataset.loanPhoto));if(!o)return;
+    try{o.foto=await compressImageFile(f,920,0.8);saveRender()}catch(e){alert('Não foi possível carregar esta imagem.')}
+  }));
+  const lci=m.querySelector('#login-cover-inp');if(lci)lci.addEventListener('change',async()=>{
+    const f=lci.files?.[0];if(!f)return;
+    try{const d=await compressImageFile(f,1200,0.82);localStorage.setItem('pf-login-cover',d);render()}catch(e){alert('Não foi possível carregar esta imagem.')}
+  });
 }
 function copyClip(text,btn,okMsg){
   const done=()=>{if(btn){const prev=btn.textContent;btn.textContent=okMsg;setTimeout(()=>{if(document.body.contains(btn))btn.textContent=prev},2000)}};
@@ -3444,6 +3525,8 @@ function act(el){
   else if(a==='add-loan'){openLoanContractModal(null);return}
   else if(a==='loan-contract'){openLoanContractModal(el.dataset.id);return}
   else if(a==='loan-acordo'){openLoanAcordoModal(el.dataset.id);return}
+  else if(a==='loan-photo-del'){const o=S.off.find(x=>String(x.id)===String(el.dataset.id));if(o){delete o.foto;saveRender()}return}
+  else if(a==='login-cover-del'){localStorage.removeItem('pf-login-cover');render();return}
   else if(a==='loan-antecipar'){
     const o=S.off.find(x=>String(x.id)===String(el.dataset.id));
     if(!o)return;
@@ -3916,7 +3999,7 @@ function rImp(){
       ${IMP.cardStatus==='encerrado'?`<label class="note" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="imcard-onlyparc" ${IMP.onlyParc?'checked':''}> Importar apenas parcelas (${nParc}/${IMP.tx.length})</label>`:''}
     </div>
     ${exOutros.length?`<div class="note" style="margin-bottom:8px">✓ Já existem <b>${exOutros.length}</b> lançamentos de <b>outro(s) cartão(ões)</b> em ${lab(IMP.fatura)} — eles serão preservados intactos.</div>`:''}
-    ${sk.length?`<details class="acc" style="margin:8px 0"><summary><span>🧹 Linhas ignoradas da planilha (${sk.length}) — clique para conferir</span></summary><div class="acc-body"><div class="tw"><table><thead><tr><th class="l">Linha</th><th class="l">Data</th><th class="l">Descrição</th><th>Valor</th><th class="l">Motivo</th><th></th></tr></thead><tbody>
+    ${sk.length?`<details class="acc" style="margin:8px 0"><summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#eraser"/></svg> Linhas ignoradas da planilha (${sk.length}) — clique para conferir</span></summary><div class="acc-body"><div class="tw"><table><thead><tr><th class="l">Linha</th><th class="l">Data</th><th class="l">Descrição</th><th>Valor</th><th class="l">Motivo</th><th></th></tr></thead><tbody>
       ${sk.map((s,si)=>`<tr><td class="l">${s.rowNum}</td><td class="l">${s.data?fmtDateBR(s.data):'–'}</td><td class="l">${esc(s.desc)}</td><td>${s.valor!=null?num(s.valor):'–'}</td><td class="l"><span class="note">${esc(s.reason)}</span></td><td>${s.tx?`<button class="b g" data-act="imp-include-skip" data-si="${si}" style="padding:2px 8px;font-size:11px">+ Incluir</button>`:''}</td></tr>`).join('')}
     </tbody></table></div></div></details>`:''}
     ${ex.length?`<div class="warn">O cartão <b>${esc(IMP.cardFinal||IMP.cardNome)}</b> em <b>${lab(IMP.fatura)}</b> já possui <b>${ex.length}</b> itens no app (${valEx} validados). Encontrados <b>${novos.length} novos</b> e <b>${dups.length} já existentes</b>.</div>
@@ -3929,7 +4012,7 @@ function rImp(){
     </div>`;
   }
   const cardsPanel=(S.cards&&S.cards.length)?`<div class="panel" style="margin-top:10px">
-    <h2>💳 Cartões cadastrados (${S.cards.length})</h2>
+    <h2><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> Cartões cadastrados (${S.cards.length})</h2>
     <div class="note" style="margin-bottom:8px">Cartões marcados como <b>Encerrado</b> continuam projetando automaticamente suas parcelas futuras mesmo quando a fatura base avança para os próximos meses.</div>
     <div class="tw"><table><thead><tr><th class="l">Cartão</th><th class="l">Final</th><th class="l">Status</th><th>Parcelas ativas</th><th></th></tr></thead><tbody>
       ${S.cards.map(c=>{
@@ -3955,7 +4038,7 @@ function rImp(){
     bankPre=`<div class="panel">
       <div class="bar" style="justify-content:space-between">
         <div>
-          <h2 style="margin:0">🏦 Pré-visualização do Extrato (${IMP_BANK.fmt}): ${esc(IMP_BANK.name)}</h2>
+          <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#landmark"/></svg> Pré-visualização do Extrato (${IMP_BANK.fmt}): ${esc(IMP_BANK.name)}</h2>
           <div class="note">${rows.length} linha(s) lida(s) · <b>${sel.length}</b> marcada(s) (Saídas: <b class="neg">${brl(sumDesp)}</b> · Entradas: <b class="pos">${brl(sumRec)}</b>)${dups.length?` · ${dups.length} duplicado(s)`:''}${skips.length?` · ${skips.length} pgto de fatura ignorado(s)`:''}</div>
         </div>
         <div class="bar" style="margin:0">
@@ -4024,7 +4107,7 @@ function rImp(){
    <td class="l">${['fixa','assinatura_mensal','assinatura_anual'].includes(x.tipo)?`<input type="month" data-f="fim" value="${x.fim||''}">`:''}</td>
    <td><button class="b" data-act="ok-tx" title="Confirmar">✓</button></td></tr>`).join('')}</table></div>`:''}</div>
   <details class="acc" id="rdet" ${rulesOpen?'open':''}>
-    <summary><span>⚙️ 3. Regras de estabelecimentos memorizados (${Object.keys(S.rules).length})</span></summary>
+    <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#settings"/></svg> 3. Regras de estabelecimentos memorizados (${Object.keys(S.rules).length})</span></summary>
     <div class="acc-body">
       <div class="note">Prefixos de maquininhas/apps (IFD*, UBER*, MP*, PAG*) são limpos automaticamente. Edite ou exclua qualquer regra abaixo.</div>
       <div class="bar"><input id="frtxt" placeholder="Buscar estabelecimento ou categoria" value="${esc(F.rtxt)}" style="width:260px"><span class="note">${rulesList.length} regra(s) exibida(s)</span></div>
@@ -4050,9 +4133,9 @@ function histNav(){
   const nAud=(S.extras.auditLog||[]).length;
   return `<div class="bar" style="justify-content:space-between;margin-bottom:12px">
     <div class="seg-bar">
-      <button data-act="histmode" data-mode="faturas" class="${histMode==='faturas'?'on':''}">🧾 Faturas & Categorias</button>
-      <button data-act="histmode" data-mode="inflacao" class="${histMode==='inflacao'?'on':''}">📈 Inflação Pessoal & Anos</button>
-      <button data-act="histmode" data-mode="auditoria" class="${histMode==='auditoria'?'on':''}">🛡️ Auditoria (${nAud})</button>
+      <button data-act="histmode" data-mode="faturas" class="${histMode==='faturas'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#receipt"/></svg> Faturas & Categorias</button>
+      <button data-act="histmode" data-mode="inflacao" class="${histMode==='inflacao'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#trending-up"/></svg> Inflação Pessoal & Anos</button>
+      <button data-act="histmode" data-mode="auditoria" class="${histMode==='auditoria'?'on':''}"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#shield"/></svg> Auditoria (${nAud})</button>
     </div>
     <span class="note">Eixo do Passado: histórico oficial, variação de custo de vida e trilha de alterações.</span>
   </div>`;
@@ -4116,8 +4199,8 @@ function rInflacao(){
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
       <div>
-        <h2 style="margin:0">📈 Termômetro de Inflação Pessoal & Comparativo Anual (${vLab})</h2>
-        <div class="note" style="margin:2px 0 0">Compara o custo médio mensal e diário por categoria entre dois anos (considerando meses com lançamentos/projeção e fechamentos congelados 🔒).</div>
+        <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#trending-up"/></svg> Termômetro de Inflação Pessoal & Comparativo Anual (${vLab})</h2>
+        <div class="note" style="margin:2px 0 0">Compara o custo médio mensal e diário por categoria entre dois anos (considerando meses com lançamentos/projeção e fechamentos congelados <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg>).</div>
       </div>
       <div class="bar" style="margin:0">
         <label class="note">Ano base: <select id="infl-a">${yrs.map(y=>`<option value="${y}" ${y===inflBaseYr?'selected':''}>${y}</option>`).join('')}</select></label>
@@ -4156,8 +4239,8 @@ function drawInfl(){
   if(!inflCompYr||!yrs.includes(inflCompYr))inflCompYr=yrs.includes(curY)?curY:(yrs[yrs.length-1]||curY);
   const d=calcPersonalInflation(inflBaseYr,inflCompYr),top=d.rows.slice(0,10);
   charts.push(new Chart(c,{type:'bar',data:{labels:top.map(r=>r.cat),datasets:[
-    {label:`Média/mês ${inflBaseYr}`,data:top.map(r=>+r.avgA.toFixed(2)),backgroundColor:'rgba(211,199,173,0.42)'},
-    {label:`Média/mês ${inflCompYr}`,data:top.map(r=>+r.avgB.toFixed(2)),backgroundColor:'#CE8A39'}]},
+    {label:`Média/mês ${inflBaseYr}`,data:top.map(r=>+r.avgA.toFixed(2)),backgroundColor:'rgba(211,199,173,0.38)'},
+    {label:`Média/mês ${inflCompYr}`,data:top.map(r=>+r.avgB.toFixed(2)),backgroundColor:'#4FB89A'}]},
     options:{plugins:{tooltip:{callbacks:{label:x=>x.dataset.label+': '+brl(x.parsed.y)}}}}}));
 }
 function rAuditoria(){
@@ -4170,7 +4253,7 @@ function rAuditoria(){
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
       <div>
-        <h2 style="margin:0">🛡️ Auditoria & Linha do Tempo de Atividades</h2>
+        <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#shield"/></svg> Auditoria & Linha do Tempo de Atividades</h2>
         <div class="note" style="margin:2px 0 0">Registro transparente das ações críticas do casal (importações, validações, fechamentos, pagamentos e Pix — últimos 120 eventos).</div>
       </div>
       ${list.length?`<button class="b g" data-act="clear-audit">Limpar histórico</button>`:''}
@@ -4201,16 +4284,16 @@ function rHist(){
   const catRows=Object.entries(cat).sort((a,b)=>b[1].t-a[1].t);
   return `${histNav()}<div class="panel"><h2>Histórico por fatura</h2><div class="bar">${pctBox()}</div><div class="row" style="margin-bottom:10px"><div style="flex:1;min-width:260px"><canvas id="c3"></canvas></div></div>
   <div class="tw"><table><tr><th class="l">Fatura</th><th>Total</th><th>Indiv. Cristian</th><th>Indiv. Pedro</th><th>Conjuntas (100%)</th><th>50% Conj. (cada)</th><th>Cristian paga</th><th>Pedro paga</th><th>Parcelas</th><th>Fixas</th><th>Assinaturas</th><th>Variáveis</th></tr>
-  ${fats.map(f=>{const s=histSplit(f),g=grp(f);return `<tr><td class="l"><a href="#" data-mes="${f}">${lab(f)}</a>${s.frozen?' 🔒':''}</td><td><b>${num(s.total)}</b></td><td>${num(s.Cristian)}</td><td>${num(s.Pedro)}</td><td>${num(s.Conjunto)}</td><td>${num(s.Conjunto*0.5)}</td><td><b>${num(s.payC)}</b></td><td><b>${num(s.payP)}</b></td><td>${num(g.parcelas)}</td><td>${num(g.fixas)}</td><td>${num(g.assinaturas)}</td><td>${num(g.variaveis)}</td></tr>`}).join('')}
-  </table></div><div class="note">"Paga" = despesas individuais (100%) + 50% das despesas conjuntas. Itens "Ignorar" ficam de fora. Meses com 🔒 usam o fechamento oficial congelado.</div></div>
-  <div class="panel"><h2>Gastos por categoria</h2><div class="bar"><select id="fhf">${fats.map(f=>`<option value="${f}" ${f===sel?'selected':''}>${lab(f)}${S.extras.closedMonths?.[f]?' 🔒':''}</option>`).join('')}</select></div>
+  ${fats.map(f=>{const s=histSplit(f),g=grp(f);return `<tr><td class="l"><a href="#" data-mes="${f}">${lab(f)}</a>${s.frozen?' <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg>':''}</td><td><b>${num(s.total)}</b></td><td>${num(s.Cristian)}</td><td>${num(s.Pedro)}</td><td>${num(s.Conjunto)}</td><td>${num(s.Conjunto*0.5)}</td><td><b>${num(s.payC)}</b></td><td><b>${num(s.payP)}</b></td><td>${num(g.parcelas)}</td><td>${num(g.fixas)}</td><td>${num(g.assinaturas)}</td><td>${num(g.variaveis)}</td></tr>`}).join('')}
+  </table></div><div class="note">"Paga" = despesas individuais (100%) + 50% das despesas conjuntas. Itens "Ignorar" ficam de fora. Meses com <svg class="ico ico-xs" aria-hidden="true"><use href="icons.svg#lock"/></svg> usam o fechamento oficial congelado.</div></div>
+  <div class="panel"><h2>Gastos por categoria</h2><div class="bar"><select id="fhf">${fats.map(f=>`<option value="${f}" ${f===sel?'selected':''}>${lab(f)}${S.extras.closedMonths?.[f]?' ':''}</option>`).join('')}</select></div>
   <div class="tw"><table><tr><th class="l">Categoria</th><th>Indiv. Cristian</th><th>Indiv. Pedro</th><th>Conjuntas (100%)</th><th>50% Conj. (cada)</th><th>Total</th></tr>
   ${catRows.map(([c,v])=>`<tr><td class="l">${esc(c)}</td><td>${num(v.Cristian)}</td><td>${num(v.Pedro)}</td><td>${num(v.Conjunto)}</td><td>${num((v.Conjunto||0)*0.5)}</td><td><b>${num(v.t)}</b></td></tr>`).join('')}</table></div></div>`;
 }
 function drawHist(){
   if(histMode==='inflacao'){drawInfl();return}
   if(histMode==='auditoria')return;
-  const fats=histFats(),col={Cristian:'#CE8A39',Pedro:'#A34617',Conjunto:'#6B6751'};
+  const fats=histFats(),col={Cristian:'#1F6F5C',Pedro:'#D46A3B',Conjunto:'#CE8A39'};
   charts.push(new Chart(document.getElementById('c3'),{type:'bar',data:{labels:fats.map(lab),datasets:PEOPLE.map(q=>({label:q,data:fats.map(f=>histSplit(f)[q]),backgroundColor:col[q]}))},
     options:{scales:{x:{stacked:true},y:{stacked:true}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
@@ -4277,7 +4360,7 @@ function openQuickAdd(mode='cartao'){
       <label>Nome</label><input id="qd" placeholder="Ex.: Salário, Seguro Carro, Internet, PUC">
       <label>Valor (R$)</label><input id="qv" type="number" step="0.01" placeholder="0,00">
       <label>De quem é</label><select id="qq"><option value="Cristian" ${defQuem==='Cristian'?'selected':''}>Cristian (Individual 100%)</option><option value="Pedro" ${defQuem==='Pedro'?'selected':''}>Pedro (Individual 100%)</option><option value="Conjunto" ${defQuem==='Conjunto'?'selected':''}>Conjunto (50% / 50%)</option></select>
-      <label>Pago por</label><select id="qppor"><option value="Cristian">Cristian (conta)</option><option value="Pedro">Pedro (conta/salário)</option><option value="Proprio">Cada um (s/ acerto)</option><option value="Cartao">💳 No cartão (já na fatura)</option></select>
+      <label>Pago por</label><select id="qppor"><option value="Cristian">Cristian (conta)</option><option value="Pedro">Pedro (conta/salário)</option><option value="Proprio">Cada um (s/ acerto)</option><option value="Cartao"> No cartão (já na fatura)</option></select>
       <label>Natureza</label><select id="qkind"><option value="despesa">Despesa</option><option value="receita">Receita</option></select>
       <label>Regra de data</label><select id="qvt">${Object.entries(VENC_TIPOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
       <label>Dia (se fixo)</label><input id="qvenc" type="number" min="1" max="31" placeholder="Dia (1–31)">
@@ -4343,7 +4426,7 @@ function openLoanContractModal(offId){
   const v=(k,def)=>existing?(existing[k]??def):def;
   const linkSelector=offId==null&&offDesps.length?`<div class="guide-card" style="margin-bottom:10px;border-left:3px solid var(--accent)">
       <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px">
-        <b>🔗 Vincular a uma conta fixa já cadastrada (evita duplicar o valor!)</b>
+        <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#link"/></svg> Vincular a uma conta fixa já cadastrada (evita duplicar o valor!)</b>
         <select id="lc-link">
           ${offDesps.map(x=>`<option value="${x.id}" ${existing&&x.id===existing.id?'selected':''}>${esc(x.nome)} (${esc(x.cat||'Outros')} · ${brl(x.valor)})</option>`).join('')}
           <option value="" ${!existing?'selected':''}>+ Criar uma nova conta fixa</option>
@@ -4354,16 +4437,16 @@ function openLoanContractModal(offId){
   qm.hidden=false;
   qm.innerHTML=`<div class="qbox qbox-wide">
     <div class="bar" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">🚗 ${existing?'Contrato do Financiamento':'Novo Financiamento'}</h2>
+      <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#car"/></svg> ${existing?'Contrato do Financiamento':'Novo Financiamento'}</h2>
       <button class="b g" type="button" id="lc-x" style="padding:4px 10px">✕</button>
     </div>
     ${linkSelector}
     <div class="guide-card" style="margin-bottom:12px">
-      <b>📋 Importar JSON do contrato (opcional — preenche tudo em 1 clique)</b>
+      <b><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#clipboard"/></svg> Importar JSON do contrato (opcional — preenche tudo em 1 clique)</b>
       <div class="note" style="margin:3px 0 6px">Cole abaixo o JSON extraído do contrato (incl. financiamento e seguro prestamista). Os dados ficam salvos apenas na sua conta privada (Supabase), nunca no código público.</div>
       <textarea id="lc-json" class="wa-preview" style="min-height:92px;margin-top:0" placeholder='{ "contrato": {...}, "veiculo": {...}, "valores": {...}, "financiamento": {...}, "seguro_prestamista": {...} }'></textarea>
       <div class="bar" style="margin:8px 0 0;justify-content:space-between">
-        <button class="b" type="button" id="lc-parse">⚡ Ler JSON e preencher</button>
+        <button class="b" type="button" id="lc-parse"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Ler JSON e preencher</button>
         <span id="lc-msg" class="note" style="margin:0"></span>
       </div>
     </div>
@@ -4375,7 +4458,7 @@ function openLoanContractModal(offId){
       <label>Última parcela (mês)<input id="lc-fim" type="month" value="${v('fim',addM(v('inicio',b),(+v('np',48)||48)-1))}"></label>
       <label>Dia de vencimento<input id="lc-venc" type="number" min="1" max="31" value="${v('venc',26)}"></label>
       <label>Quem (rateio padrão)<select id="lc-quem">${['Conjunto','Cristian','Pedro'].map(q=>`<option value="${q}" ${v('quem','Conjunto')===q?'selected':''}>${q==='Conjunto'?'Conjunto (50/50)':q}</option>`).join('')}</select></label>
-      <label>Pago por<select id="lc-ppor">${[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','💳 No cartão']].map(([k,l])=>`<option value="${k}" ${v('pagoPor','Cristian')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+      <label>Pago por<select id="lc-ppor">${[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','<svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#credit-card"/></svg> No cartão']].map(([k,l])=>`<option value="${k}" ${v('pagoPor','Cristian')===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Taxa de juros (% a.m.)<input id="lc-taxa" type="number" step="0.01" value="${draftC.taxaMensal||''}" placeholder="ex: 1.50"></label>
       <label>CET (% a.m.)<input id="lc-cet" type="number" step="0.01" value="${draftC.cetMensal||''}" placeholder="ex: 2.00"></label>
       <label>Valor financiado (R$)<input id="lc-fin" type="number" step="0.01" value="${draftC.valorFinanciado||''}" placeholder="ex: 50000"></label>
@@ -4525,7 +4608,7 @@ function openLoanAcordoModal(offId){
   qm.hidden=false;
   qm.innerHTML=`<div class="qbox qbox-wide">
     <div class="bar" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">🤝 Acordo do Casal — ${esc(o.nome)}</h2>
+      <h2 style="margin:0"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#handshake"/></svg> Acordo do Casal — ${esc(o.nome)}</h2>
       <button class="b g" type="button" id="ac-x" style="padding:4px 10px">✕</button>
     </div>
     <div class="fire-grid" style="margin-bottom:10px">
@@ -4538,7 +4621,7 @@ function openLoanAcordoModal(offId){
       <textarea id="ac-paste" class="wa-preview" style="min-height:84px;margin-top:0" placeholder="Entrada&#9;R$ 5.000,00&#9;Cristian&#10;Despachante&#9;R$ 500,00&#9;Cristian&#10;Manutenção&#9;R$ 800,00&#9;Pedro"></textarea>
       <div class="bar" style="margin:6px 0 4px;justify-content:space-between">
         <div class="bar" style="margin:0">
-          <button class="b" type="button" id="ac-parse">⚡ Ler tabela colada</button>
+          <button class="b" type="button" id="ac-parse"><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#zap"/></svg> Ler tabela colada</button>
           <button class="b g" type="button" id="ac-clear-it" style="font-size:12px">Limpar itens</button>
         </div>
         <span id="ac-pmsg" class="note" style="margin:0"></span>
@@ -4645,15 +4728,43 @@ async function pull(first){
   if(!document.activeElement||!['INPUT','SELECT'].includes(document.activeElement.tagName))render();
 }
 function loginScreen(msg){
-  document.getElementById('main').innerHTML=`<div class="panel" style="max-width:400px;margin:28px auto">
-  <h2>Portal Financeiro — Cristian &amp; Pedro</h2>
-  <div class="note" style="margin-bottom:12px">Acesse com seu e-mail autorizado para ver e editar os dados sincronizados na nuvem em tempo real entre celular e computador.</div>
-  ${msg?`<div class="warn" style="margin-bottom:10px">${esc(msg)}</div>`:''}
-  <div class="grid2" style="grid-template-columns:1fr;gap:8px"><input id="em" type="email" autocomplete="email" placeholder="Seu e-mail" style="width:100%"><input id="pw" type="password" autocomplete="current-password" placeholder="Sua senha" style="width:100%">
-  <button class="b" id="go">Entrar no portal</button><button class="b g" id="su">Criar conta (primeiro acesso)</button></div></div>`;
-  const cred=()=>({email:document.getElementById('em').value.trim(),password:document.getElementById('pw').value});
-  document.getElementById('go').onclick=async()=>{const {error}=await sb.auth.signInWithPassword(cred());error?loginScreen(error.message):start()};
-  document.getElementById('su').onclick=async()=>{const {error}=await sb.auth.signUp(cred());loginScreen(error?error.message:'Conta criada. Confirme o e-mail (se exigido) e clique em Entrar.')};
+  const cover=localStorage.getItem('pf-login-cover');
+  document.getElementById('main').innerHTML=`<div class="login-split">
+    <div class="login-visual">
+      ${cover?`<img class="login-cover-img" src="${cover}" alt="Capa do portal">`:''}
+      <div class="login-visual-top">
+        <span class="login-brand"><span class="login-brand-dot"></span> Portal Financeiro</span>
+      </div>
+      <label class="login-cover-btn" title="Escolher foto de capa (salva apenas neste aparelho)">
+        ${ic('camera','ico-xs')} ${cover?'Trocar capa':'Capa'}
+        <input type="file" accept="image/*" id="login-cover-direct" hidden>
+      </label>
+      ${cover?'':LOGIN_LINE_ART}
+      <div class="login-visual-bot">
+        <h3>Cristian &amp; Pedro</h3>
+        <p>Faturas, acerto mensal, financiamentos e metas do casal em um só lugar — sincronizados em tempo real.</p>
+      </div>
+    </div>
+    <div class="login-form-col">
+      <div>
+        <h2>Entrar no portal</h2>
+        <div class="note" style="margin:4px 0 0">Acesse com seu e-mail autorizado para visualizar e editar os dados na nuvem.</div>
+      </div>
+      ${msg?`<div class="warn" style="margin:0">${esc(msg)}</div>`:''}
+      <div class="grid2" style="grid-template-columns:1fr;gap:10px">
+        <input id="em" type="email" autocomplete="email" placeholder="Seu e-mail" style="width:100%">
+        <input id="pw" type="password" autocomplete="current-password" placeholder="Sua senha" style="width:100%">
+        <button class="b" id="go" style="justify-content:center">Entrar no portal</button>
+        <button class="b g" id="su" style="justify-content:center">Criar conta (primeiro acesso)</button>
+      </div>
+    </div>
+  </div>`;
+  const cred=()=>({email:document.getElementById('em')?.value.trim()||'',password:document.getElementById('pw')?.value||''});
+  const goBtn=document.getElementById('go'),suBtn=document.getElementById('su');
+  if(goBtn)goBtn.onclick=async()=>{const {error}=await sb.auth.signInWithPassword(cred());error?loginScreen(error.message):start()};
+  if(suBtn)suBtn.onclick=async()=>{const {error}=await sb.auth.signUp(cred());loginScreen(error?error.message:'Conta criada. Confirme o e-mail (se exigido) e clique em Entrar.')};
+  const lcd=document.getElementById('login-cover-direct');
+  if(lcd)lcd.onchange=async()=>{const f=lcd.files?.[0];if(!f)return;try{const d=await compressImageFile(f,1200,0.82);localStorage.setItem('pf-login-cover',d);loginScreen(msg)}catch(e){}};
 }
 async function start(){
   const {data}=await sb.auth.getSession();
@@ -4662,13 +4773,13 @@ async function start(){
   currentUser=/pedro/i.test(em)?'Pedro':/cristian/i.test(em)?'Cristian':(em.split('@')[0]||'Usuário');
   if(!document.getElementById('usr-exit')){
     const clsTag='tag '+(currentUser==='Pedro'?'t-Pedro':'t-Cristian');
-    const u=document.createElement('span');u.className=clsTag;u.textContent=`👤 ${currentUser}`;
+    const u=document.createElement('span');u.className=clsTag;u.innerHTML=`${ic('user','ico-xs')} ${esc(currentUser)}`;
     const b=document.createElement('button');b.id='usr-exit';b.textContent='Sair';b.className='b g';b.style.cssText='padding:4px 9px;font-size:12px';b.onclick=async()=>{await sb.auth.signOut();location.reload()};
     document.getElementById('sync').after(u,b);
     const du=document.getElementById('drawer-user');
     if(du){
       du.hidden=false;
-      du.innerHTML=`<span class="${clsTag}">👤 ${esc(currentUser)}</span><span id="drawer-sync" class="note" style="margin:0;flex:1">${esc(document.getElementById('sync')?.textContent||'')}</span><button type="button" id="drawer-exit" class="b g" style="padding:3px 9px;font-size:11.5px">Sair</button>`;
+      du.innerHTML=`<span class="${clsTag}">${ic('user','ico-xs')} ${esc(currentUser)}</span><span id="drawer-sync" class="note" style="margin:0;flex:1">${esc(document.getElementById('sync')?.textContent||'')}</span><button type="button" id="drawer-exit" class="b g" style="padding:3px 9px;font-size:11.5px">Sair</button>`;
       du.querySelector('#drawer-exit').onclick=b.onclick;
     }
   }

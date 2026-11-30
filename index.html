@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -19,7 +19,7 @@
 </head>
 <body>
 <header>
-  <button id="menu-btn" class="icon-btn" type="button" title="Abrir ou recolher menu lateral" aria-label="Abrir ou recolher menu" aria-expanded="false">☰</button>
+  <button id="menu-btn" class="icon-btn" type="button" title="Abrir ou recolher menu lateral" aria-label="Abrir ou recolher menu" aria-expanded="false"><svg class="ico"><use href="icons.svg#menu"/></svg></button>
   <h1>Cristian &amp; Pedro</h1>
   <div class="view">
     <span class="view-lbl">Visão:</span>
@@ -33,8 +33,8 @@
   <div class="hdr-right">
     <div id="sync" class="note"></div>
     <div class="hdr-actions">
-      <button id="help-btn" class="b g" type="button" title="Como usar o portal — Guia rápido para Cristian & Pedro"><span class="ico">❓</span><span class="lbl"> Guia</span></button>
-      <button id="theme-btn" class="b g" type="button" title="Alternar tema claro/escuro (Alt+T)"><span class="ico">☀️</span><span class="lbl"> Claro</span></button>
+      <button id="help-btn" class="b g" type="button" title="Como usar o portal — Guia rápido para Cristian & Pedro"><svg class="ico ico-sm"><use href="icons.svg#help-circle"/></svg><span class="lbl">Guia</span></button>
+      <button id="theme-btn" class="b g" type="button" title="Alternar tema claro/escuro (Alt+T)"><span class="ico-wrap"><svg class="ico ico-sm"><use href="icons.svg#sun"/></svg></span><span class="lbl">Claro</span></button>
     </div>
   </div>
 </header>
@@ -43,36 +43,36 @@
   <nav id="tabs" aria-label="Seções do portal">
     <div class="nav-drawer-hdr">
       <b>Menu</b>
-      <button id="nav-close" class="b g" type="button" style="padding:4px 10px;font-size:12px">✕ Fechar</button>
+      <button id="nav-close" class="b g" type="button" style="padding:4px 10px;font-size:12px"><svg class="ico ico-sm"><use href="icons.svg#x"/></svg> Fechar</button>
     </div>
     <div id="drawer-user" class="drawer-user" hidden></div>
     <div class="tgrp">
       <small>Dia a dia</small>
-      <button data-tab="mes" class="on">🏠 Resumo do Mês</button>
-      <button data-tab="cartao">💳 Cartões &amp; Parcelas</button>
-      <button data-tab="fora">🧾 Contas &amp; Fixas</button>
-      <button data-tab="imp">📥 Importar / Revisar</button>
-      <button data-tab="geral">📅 Previsão &amp; Meses</button>
+      <button data-tab="mes" class="on"><svg class="ico"><use href="icons.svg#home"/></svg><span>Resumo do Mês</span></button>
+      <button data-tab="cartao"><svg class="ico"><use href="icons.svg#credit-card"/></svg><span>Cartões &amp; Parcelas</span></button>
+      <button data-tab="fora"><svg class="ico"><use href="icons.svg#receipt"/></svg><span>Contas &amp; Fixas</span></button>
+      <button data-tab="imp"><svg class="ico"><use href="icons.svg#inbox"/></svg><span>Importar / Revisar</span></button>
+      <button data-tab="geral"><svg class="ico"><use href="icons.svg#calendar"/></svg><span>Previsão &amp; Meses</span></button>
     </div>
     <div class="tgrp">
       <small>Planejamento</small>
-      <button data-tab="fluxo">💰 Fluxo &amp; Patrimônio</button>
-      <button data-tab="projetos">🎯 Projetos de Vida</button>
-      <button data-tab="metas">🛡️ Metas &amp; Reserva</button>
+      <button data-tab="fluxo"><svg class="ico"><use href="icons.svg#wallet"/></svg><span>Fluxo &amp; Patrimônio</span></button>
+      <button data-tab="projetos"><svg class="ico"><use href="icons.svg#target"/></svg><span>Projetos de Vida</span></button>
+      <button data-tab="metas"><svg class="ico"><use href="icons.svg#shield"/></svg><span>Metas &amp; Reserva</span></button>
     </div>
     <details id="nav-more" class="nav-more">
       <summary>Ferramentas &amp; Avançado</summary>
       <div class="tgrp">
-        <button data-tab="lanc">🔎 Todos Lançamentos</button>
-        <button data-tab="hist">📈 Histórico &amp; Inflação</button>
-        <button data-tab="planos">🏦 Investimentos &amp; FGTS</button>
-        <button data-tab="cen">🧪 Simuladores</button>
-        <button data-tab="irpf">📑 Dossiê IRPF</button>
-        <button data-tab="prem">⚙️ Configurações</button>
+        <button data-tab="lanc"><svg class="ico"><use href="icons.svg#search"/></svg><span>Todos Lançamentos</span></button>
+        <button data-tab="hist"><svg class="ico"><use href="icons.svg#trending-up"/></svg><span>Histórico &amp; Inflação</span></button>
+        <button data-tab="planos"><svg class="ico"><use href="icons.svg#landmark"/></svg><span>Investimentos &amp; FGTS</span></button>
+        <button data-tab="cen"><svg class="ico"><use href="icons.svg#sliders"/></svg><span>Simuladores</span></button>
+        <button data-tab="irpf"><svg class="ico"><use href="icons.svg#file-text"/></svg><span>Dossiê IRPF</span></button>
+        <button data-tab="prem"><svg class="ico"><use href="icons.svg#settings"/></svg><span>Configurações</span></button>
       </div>
     </details>
     <div class="nav-drawer-ftr">
-      <button id="drawer-guide-btn" class="b g" type="button" style="width:100%;justify-content:center;font-size:12px;margin-bottom:8px">❓ Guia Rápido</button>
+      <button id="drawer-guide-btn" class="b g" type="button" style="width:100%;justify-content:center;font-size:12px;margin-bottom:8px"><svg class="ico ico-sm"><use href="icons.svg#help-circle"/></svg> Guia Rápido</button>
       <div id="meta" class="note"></div>
     </div>
   </nav>
@@ -81,13 +81,13 @@
     <main id="main"></main>
   </div>
 </div>
-<button id="fab-add" class="fab" type="button" title="Novo lançamento rápido (Alt+N)">+ Lançamento</button>
+<button id="fab-add" class="fab" type="button" title="Novo lançamento rápido (Alt+N)"><svg class="ico ico-sm"><use href="icons.svg#plus"/></svg> Lançamento</button>
 <nav id="mob-nav" class="mob-nav" aria-label="Atalhos rápidos no celular">
-  <button type="button" data-mtab="mes" class="on"><span>🏠</span><small>Mês</small></button>
-  <button type="button" data-mtab="cartao"><span>💳</span><small>Cartões</small></button>
-  <button type="button" data-mtab="imp"><span>📥</span><small>Importar</small></button>
-  <button type="button" data-mtab="fora"><span>🧾</span><small>Contas</small></button>
-  <button type="button" id="mob-menu-btn"><span>☰</span><small>Menu</small></button>
+  <button type="button" data-mtab="mes" class="on"><svg class="ico"><use href="icons.svg#home"/></svg><small>Mês</small></button>
+  <button type="button" data-mtab="cartao"><svg class="ico"><use href="icons.svg#credit-card"/></svg><small>Cartões</small></button>
+  <button type="button" data-mtab="imp"><svg class="ico"><use href="icons.svg#inbox"/></svg><small>Importar</small></button>
+  <button type="button" data-mtab="fora"><svg class="ico"><use href="icons.svg#receipt"/></svg><small>Contas</small></button>
+  <button type="button" id="mob-menu-btn"><svg class="ico"><use href="icons.svg#menu"/></svg><small>Menu</small></button>
 </nav>
 <div id="qmodal" class="qmodal" hidden></div>
 <script src="lib/xlsx.full.min.js"></script>
@@ -95,6 +95,6 @@
 <script src="config.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="data.js"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
