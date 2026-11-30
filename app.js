@@ -46,8 +46,10 @@ function mig(d){
   if(!Array.isArray(st.varItems))st.varItems=[];
   else st.varItems=st.varItems.filter(v=>v&&v.nome);
   d.off.forEach(o=>{if(!o.freq)o.freq='mensal';if(o.kind!=='receita'&&!o.pagoPor)o.pagoPor='Cristian'});
+  const primaryCard=d.cards.find(c=>c.status!=='encerrado')||d.cards[0]||null;
   d.tx.forEach(x=>{
     if(!x.fatura)x.fatura=d.settings.base;
+    if(!x.cardId&&primaryCard){x.cardId=primaryCard.id;if(!x.cardNome)x.cardNome=primaryCard.nome}
     if(/quintoandar/i.test(x.desc)){
       x.quem='Pedro';
       x.ativo=true;
@@ -1978,6 +1980,7 @@ function rCartao(){
   const Ms=months(),base=S.settings.base,cats=[...new Set([...OCATS,...S.tx.map(x=>x.cat)])].filter(Boolean).sort();
   const baseItems=monthItems(base,false);
   const cardsList=(S.cards&&S.cards.length)?S.cards:[{id:'',nome:'Cartão Principal',final:'',status:'ativo'}];
+  const primaryId=(cardsList.find(c=>c.status!=='encerrado')||cardsList[0])?.id||'';
   const ironCardsHtml=`<div class="bar" style="justify-content:space-between;margin-bottom:12px">
     <div class="bar" style="margin:0">
       <button class="b" data-act="go-tab" data-go="imp">📥 Importar Fatura (.xlsx)</button>
@@ -1987,7 +1990,7 @@ function rCartao(){
   </div>
   <div class="iron-grid">
     ${cardsList.map(c=>{
-      const match=x=>!c.id?true:(x.cardId===c.id||(!x.cardId&&cardsList.length===1));
+      const match=x=>!c.id?true:(x.cardId===c.id||(!x.cardId&&c.id===primaryId));
       const curTot=baseItems.filter(match).reduce((a,i)=>a+i.valor*weight(i.quem),0);
       const parcTx=S.tx.filter(x=>live(x)&&x.tipo==='parcelada'&&match(x));
       let futTot=0,maxEnd='';
@@ -3228,6 +3231,8 @@ function confirmImport(mode='merge'){
     listToImport.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat;x.cardId=cid;x.cardNome=IMP.cardNome});
     S.tx.push(...listToImport);
   }else{
+    const dupSigs=new Set(listToImport.filter(x=>x.dup).map(txSig));
+    S.tx.forEach(x=>{if(x.fatura===fat&&!x.cardId&&dupSigs.has(txSig(x))){x.cardId=cid;x.cardNome=IMP.cardNome}});
     const novos=listToImport.filter(x=>!x.dup);
     novos.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat;x.cardId=cid;x.cardNome=IMP.cardNome});
     S.tx.push(...novos);
