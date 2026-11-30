@@ -782,5 +782,63 @@ test('13. Acordo do Casal (tabela colada + parcelas solo set/nov/dez/jan, out 50
   assert.ok(res.htmlFora.includes('acordo-chips') && res.htmlFora.includes('fev/27'), 'card deve exibir linha do tempo do acordo');
 });
 
+test('14. Simulador de Amortização oculta FGTS para veículo e simula adiantar N parcelas (estilo app de banco)', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [],
+      tx: [],
+      off: [
+        {
+          id: 900, nome: 'Financiamento Carro', quem: 'Conjunto', pagoPor: 'Cristian',
+          kind: 'despesa', valor: 2378.59, venc: 26, inicio: '2026-01', fim: '2029-12',
+          np: 48, cat: 'Transporte', freq: 'mensal',
+          contrato: { taxaMensal: 1.59, seguroPrestamista: 4728.05, restituicaoQuitacao: true, sistema: 'PRICE' }
+        },
+        {
+          id: 901, nome: 'Financiamento Imóvel', quem: 'Conjunto', pagoPor: 'Cristian',
+          kind: 'despesa', valor: 3500, venc: 10, inicio: '2026-01', fim: '2045-12',
+          np: 240, cat: 'Moradia', freq: 'mensal'
+        }
+      ],
+      paid: { '2026-12': { 900: true } },
+      settings: { base: '2026-12', horizon: 12, fgts: { Cristian: { ini: 50000, dep: 500 }, Pedro: { ini: 30000, dep: 400 } } }
+    });
+    // Abre simulador a partir do carro
+    act({ dataset: { act: 'loan-amort', id: '900' }, closest: () => null });
+    const htmlCarParc = document.getElementById('main').innerHTML;
+    // Simula adiantar 6 parcelas (últimas)
+    act({ dataset: { act: 'amort-qtd', qtd: '6' }, closest: () => null });
+    const ps6 = amortParcSim(S.extras.amort, S.off[0]);
+    // Simula quitar tudo (36 parcelas)
+    act({ dataset: { act: 'amort-qtd', qtd: '36' }, closest: () => null });
+    const psAll = amortParcSim(S.extras.amort, S.off[0]);
+    // Muda para modo valor no carro: ainda NÃO deve mostrar botão FGTS
+    act({ dataset: { act: 'amort-tipo', tipo: 'valor' }, closest: () => null });
+    const htmlCarVal = document.getElementById('main').innerHTML;
+    // Muda para imóvel no modo valor: DEVE mostrar botão FGTS
+    S.extras.amort.offId = '901';
+    S.extras.amort.nome = 'Financiamento Imóvel';
+    render();
+    const htmlImovelVal = document.getElementById('main').innerHTML;
+    ({ htmlCarParc, htmlCarVal, htmlImovelVal, ps6, psAll })
+  `, ctx);
+
+  assert.equal(res.htmlCarParc.includes('amort-use-fgts'), false, 'carro (modo parcelas) não pode exibir botão FGTS');
+  assert.equal(res.htmlCarVal.includes('amort-use-fgts'), false, 'carro (modo valor) não pode exibir botão FGTS');
+  assert.equal(res.htmlCarVal.includes('FGTS é exclusivo para financiamento imobiliário'), true, 'carro deve exibir aviso de FGTS exclusivo para imóvel');
+  assert.equal(res.htmlImovelVal.includes('amort-use-fgts'), true, 'imóvel deve continuar exibindo botão FGTS');
+  assert.equal(res.ps6.qtd, 6);
+  assert.equal(res.ps6.rows.length, 6);
+  assert.equal(res.ps6.rows[0].numParc, 48, 'primeira parcela adiantada é a 48ª');
+  assert.equal(res.ps6.rows[5].numParc, 43, 'sexta parcela adiantada é a 43ª');
+  assert.equal(res.ps6.restamApos, 30, 'de 36 restantes cai para 30');
+  assert.equal(res.ps6.novoFimYm, '2029-06', 'término recua 6 meses (dez/29 -> jun/29)');
+  assert.ok(res.ps6.custoHoje < res.ps6.nominal && res.ps6.descontoPct >= 38, '6 últimas parcelas têm desconto relevante de juros');
+  assert.equal(res.psAll.isQuitacaoTotal, true);
+  approx(res.psAll.restituicaoSeguro, 4728.05 * (36 / 48), 'quitação total inclui restituição proporcional do seguro prestamista');
+  assert.ok(res.htmlCarParc.includes('48ª parcela') && res.htmlCarParc.includes('Quitar tudo'), 'interface exibe tabela de parcelas e atalhos rápidos');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
 if (failed > 0) process.exit(1);

@@ -1790,6 +1790,50 @@ function cenNav(){
     <span class="note">Simuladores estratégicos — não alteram seus dados reais.</span>
   </div>`;
 }
+function isVehicleLoan(o,nome=''){
+  const s=((o?.nome||'')+' '+(o?.cat||'')+' '+(o?.contrato?.veiculo||'')+' '+(nome||''));
+  return /carro|veic|moto|auto|kicks|nissan|transporte/i.test(s)&&!/imovel|casa|apart|habitac|sfh|resid/i.test(s);
+}
+function amortParcSim(cfg,linkedLoan){
+  const r=Math.max(0,+cfg.jurosMes||0)/100;
+  const rem=Math.max(1,Math.min(600,Math.round(+cfg.meses||1)));
+  const rawPmt=+cfg.pmt||0;
+  const saldo=Math.max(0,+cfg.saldo||0);
+  const pmt=rawPmt>0?rawPmt:(r>0&&saldo>0?saldo*(r*Math.pow(1+r,rem))/(Math.pow(1+r,rem)-1):saldo/rem);
+  const qtd=Math.max(1,Math.min(rem,Math.round(+cfg.qtdParc||1)));
+  const ordem=cfg.ordemParc==='proximas'?'proximas':'ultimas';
+  const base=S.settings.base;
+  const stL=linkedLoan?loanStats(linkedLoan,base):null;
+  const linkedTotal=stL?stL.total:0;
+  const linkedEndYm=stL?stL.endYm:'';
+  const rows=[];
+  for(let idx=0;idx<qtd;idx++){
+    const dist=ordem==='ultimas'?(rem-idx):(idx+1);
+    const numParc=ordem==='ultimas'
+      ?(linkedTotal?Math.max(1,linkedTotal-idx):(rem-idx))
+      :(linkedTotal?Math.max(1,linkedTotal-rem+1+idx):(idx+1));
+    const ymParc=linkedEndYm
+      ?(ordem==='ultimas'?addM(linkedEndYm,-idx):addM(linkedEndYm,-(rem-1)+idx))
+      :(ordem==='ultimas'?addM(base,rem-1-idx):addM(base,idx));
+    const vp=r>0?pmt/Math.pow(1+r,dist):pmt;
+    const desc=Math.max(0,pmt-vp);
+    const descPct=pmt>0?Math.round((desc/pmt)*100):0;
+    rows.push({numParc,ymParc,dist,original:+pmt.toFixed(2),vp:+vp.toFixed(2),desc:+desc.toFixed(2),descPct});
+  }
+  const nominal=+(qtd*pmt).toFixed(2);
+  const custoHoje=+rows.reduce((s,x)=>s+x.vp,0).toFixed(2);
+  const descontoTotal=+(nominal-custoHoje).toFixed(2);
+  const descontoPct=nominal>0?Math.round((descontoTotal/nominal)*100):0;
+  const restamApos=Math.max(0,rem-qtd);
+  const isQuitacaoTotal=restamApos===0;
+  const fimOrig=linkedEndYm||addM(base,rem-1);
+  const novoFimYm=restamApos>0?(ordem==='ultimas'?addM(fimOrig,-qtd):fimOrig):null;
+  const c=linkedLoan?.contrato||null;
+  const segTot=+(c?.seguroPrestamista||0);
+  const restituicaoSeguro=(isQuitacaoTotal&&c?.restituicaoQuitacao&&segTot>0&&linkedTotal>0)?+(segTot*(rem/linkedTotal)).toFixed(2):0;
+  const custoLiquido=Math.max(0,+(custoHoje-restituicaoSeguro).toFixed(2));
+  return {rem,pmt:+pmt.toFixed(2),r,qtd,ordem,rows,nominal,custoHoje,descontoTotal,descontoPct,restamApos,isQuitacaoTotal,fimOrig,novoFimYm,restituicaoSeguro,custoLiquido};
+}
 function amortSim(cfg){
   const saldo=Math.max(0,+cfg.saldo||0),r=Math.max(0,+cfg.jurosMes||0)/100,meses=Math.max(1,Math.min(600,Math.round(+cfg.meses||1)));
   const calcPmt=(pv,rate,n)=>pv<=0||n<=0?0:(rate>0?pv*(rate*Math.pow(1+rate,n))/(Math.pow(1+rate,n)-1):pv/n);
@@ -1829,55 +1873,113 @@ function amortSim(cfg){
   };
 }
 function rAmort(){
-  const a=S.extras.amort||{},sim=amortSim(a);
-  const loans=S.off.filter(o=>o.kind!=='receita'&&((o.np||0)>1||/carro|veic|imovel|apart|casa|financ|emprest|consorc|moto/i.test((o.nome||'')+' '+(o.cat||''))));
+  const a=S.extras.amort||{};
+  const loans=S.off.filter(o=>o.kind!=='receita'&&((o.np||0)>1||o.contrato||/carro|veic|imovel|apart|casa|financ|emprest|consorc|moto/i.test((o.nome||'')+' '+(o.cat||''))));
+  const linkedLoan=a.offId?S.off.find(o=>String(o.id)===String(a.offId)):null;
+  const isVeh=isVehicleLoan(linkedLoan,a.nome);
+  const simTipo=a.simTipo==='valor'?'valor':'parcelas';
+  const ps=amortParcSim(a,linkedLoan);
+  const sim=simTipo==='parcelas'?amortSim({...a,aporteExtra:ps.custoHoje,modo:'prazo'}):amortSim(a);
   const fgtsTot=(S.settings.fgts?.Cristian?.ini||0)+(S.settings.fgts?.Pedro?.ini||0);
+  const isConj=!linkedLoan||linkedLoan.quem==='Conjunto';
+  const quickCounts=[1,2,3,6,12].filter(n=>n<ps.rem);
   return `${cenNav()}
   <div class="panel">
     <div class="bar" style="justify-content:space-between;margin-bottom:8px">
       <div>
-        <h2 style="margin:0">🏦 Simulador de Quitação Antecipada & Amortização</h2>
-        <div class="note" style="margin:2px 0 0">Descubra quanto você economiza em juros e quantos meses antecipa usando um aporte extra ou FGTS.</div>
+        <h2 style="margin:0">🏦 Simulador de Quitação Antecipada &amp; Amortização</h2>
+        <div class="note" style="margin:2px 0 0">${isVeh?'🚗 Financiamento de veículo: simule adiantar parcelas ou amortizar com recursos próprios (FGTS é exclusivo para financiamento imobiliário SFH).':'Descubra quanto você economiza em juros adiantando parcelas ou amortizando com aporte extra / FGTS.'}</div>
       </div>
-      ${fgtsTot>0?`<button class="b g" data-act="amort-use-fgts" data-val="${fgtsTot.toFixed(2)}">⚡ Simular usando FGTS (${brl(fgtsTot)})</button>`:''}
+      ${(!isVeh&&fgtsTot>0&&simTipo==='valor')?`<button class="b g" data-act="amort-use-fgts" data-val="${fgtsTot.toFixed(2)}">⚡ Simular usando FGTS (${brl(fgtsTot)})</button>`:''}
     </div>
     ${loans.length?`<div class="bar" style="margin-bottom:10px">
-      <label class="note" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%"><b>Carregar de Fora do cartão:</b>
+      <label class="note" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%"><b>Contrato carregado:</b>
         <select id="amort-off-sel" style="max-width:100%"><option value="">– Selecione um contrato/parcelamento (ou edite manualmente) –</option>
-        ${loans.map(o=>`<option value="${o.id}" ${String(a.offId)===String(o.id)?'selected':''}>${esc(o.nome)} (${brl(offV(o,S.settings.base))}/mês${o.np?` · ${o.np}x`:''})</option>`).join('')}
+        ${loans.map(o=>`<option value="${o.id}" ${String(a.offId)===String(o.id)?'selected':''}>${esc(o.nome)} (${brl(offV(o,S.settings.base))}/mês${o.np?` · ${o.np}x`:''}${o.contrato?.taxaMensal?` · ${o.contrato.taxaMensal}% a.m.`:''})</option>`).join('')}
         </select>
       </label>
     </div>`:''}
+    <div class="bar" style="margin-bottom:12px">
+      <div class="seg-bar">
+        <button type="button" data-act="amort-tipo" data-tipo="parcelas" class="${simTipo==='parcelas'?'on':''}">⚡ Adiantar N parcelas (estilo banco)</button>
+        <button type="button" data-act="amort-tipo" data-tipo="valor" class="${simTipo==='valor'?'on':''}">💰 Amortizar por valor (R$)</button>
+      </div>
+    </div>
     <div class="fire-grid">
       <label>Descrição do contrato<input data-amort="nome" value="${esc(a.nome||'Financiamento')}"> </label>
       <label>Saldo devedor atual (R$)<input type="number" step="500" data-amort="saldo" value="${a.saldo??0}"></label>
       <label>Parcela mensal atual (R$)<input type="number" step="50" data-amort="pmt" value="${a.pmt??0}"></label>
-      <label>Meses restantes<input type="number" step="1" min="1" max="600" data-amort="meses" value="${a.meses??1}"></label>
-      <label>Taxa de juros (% a.m.)<input type="number" step="0.05" min="0" data-amort="jurosMes" value="${a.jurosMes??0}"></label>
-      <label>Aporte extra / FGTS (R$)<input type="number" step="500" min="0" data-amort="aporteExtra" value="${a.aporteExtra??0}"></label>
-      <label>Estratégia da amortização<select data-amort="modo">
-        <option value="prazo" ${a.modo!=='parcela'?'selected':''}>Reduzir prazo (manter parcela)</option>
-        <option value="parcela" ${a.modo==='parcela'?'selected':''}>Reduzir valor da parcela (manter prazo)</option>
-      </select></label>
+      <label>Parcelas restantes<input type="number" step="1" min="1" max="600" data-amort="meses" value="${a.meses??1}"></label>
+      <label>Taxa de juros (% a.m.)<input type="number" step="0.01" min="0" data-amort="jurosMes" value="${a.jurosMes??0}"></label>
+      ${simTipo==='parcelas'
+        ?`<label>Quantas parcelas adiantar<input type="number" step="1" min="1" max="${ps.rem}" data-amort="qtdParc" value="${ps.qtd}"></label>
+          <label>Ordem das parcelas<select data-amort="ordemParc">
+            <option value="ultimas" ${ps.ordem==='ultimas'?'selected':''}>Últimas parcelas (maior desconto)</option>
+            <option value="proximas" ${ps.ordem==='proximas'?'selected':''}>Próximas parcelas (alívio imediato)</option>
+          </select></label>`
+        :`<label>${isVeh?'Aporte extra (R$)':'Aporte extra / FGTS (R$)'}<input type="number" step="500" min="0" data-amort="aporteExtra" value="${a.aporteExtra??0}"></label>
+          <label>Estratégia da amortização<select data-amort="modo">
+            <option value="prazo" ${a.modo!=='parcela'?'selected':''}>Reduzir prazo (manter parcela)</option>
+            <option value="parcela" ${a.modo==='parcela'?'selected':''}>Reduzir valor da parcela (manter prazo)</option>
+          </select></label>`}
     </div>
+    ${simTipo==='parcelas'?`<div class="bar" style="margin:8px 0 0">
+      <span class="note" style="margin:0">Atalhos rápidos:</span>
+      ${quickCounts.map(n=>`<button type="button" class="b ${ps.qtd===n?'':'g'}" data-act="amort-qtd" data-qtd="${n}" style="padding:4px 10px;font-size:12px">${n} ${n===1?'parcela':'parcelas'}</button>`).join('')}
+      <button type="button" class="b ${ps.qtd===ps.rem?'':'g'}" data-act="amort-qtd" data-qtd="${ps.rem}" style="padding:4px 10px;font-size:12px">Quitar tudo (${ps.rem}x)</button>
+    </div>`:''}
     ${sim.pmtInvalid?`<div class="warn" style="margin:6px 0 0">A parcela informada era menor ou igual aos juros mensais; ajustamos automaticamente para a parcela Price mínima (${brl(sim.pmtEff)}).</div>`:''}
   </div>
+  ${simTipo==='parcelas'?`
+  <div class="cards">
+    <div class="card"><small>Valor para pagar hoje (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</small><b>${brl(ps.custoHoje)}</b><small class="sub">${isConj?`50/50: <b>${brl(ps.custoHoje/2)}</b> de cada um`:'100% individual'}${ps.restituicaoSeguro>0?` · Líquido c/ seguro: <b class="pos">~${brl(ps.custoLiquido)}</b>`:''}</small></div>
+    <div class="card c-pos"><small>Desconto / Economia em juros</small><b class="pos">${brl(ps.descontoTotal)} (${ps.descontoPct}% off)</b><small class="sub">Valor nominal: ${brl(ps.nominal)} → Hoje: ${brl(ps.custoHoje)}</small></div>
+    <div class="card c-pos"><small>Novo prazo após adiantamento</small><b>${ps.isQuitacaoTotal?'Quitado hoje! 🎉':`${ps.restamApos} parcela(s)`}</b><small class="sub">${ps.isQuitacaoTotal?`Elimina todas as ${ps.rem} parcelas restantes`:`De ${ps.rem}x (${lab(ps.fimOrig)}) → ${ps.restamApos}x (${lab(ps.novoFimYm)})`}</small></div>
+    <div class="card">${ps.restituicaoSeguro>0
+      ?`<small>Restituição est. Seguro Prestamista</small><b class="pos">~${brl(ps.restituicaoSeguro)}</b><small class="sub">Proporcional às ${ps.rem} parcelas restantes na quitação total</small>`
+      :`<small>Retorno sobre o valor aplicado</small><b>${ps.custoHoje>0?Math.round((ps.descontoTotal/ps.custoHoje)*100)+'%':'–'}</b><small class="sub">Economia de juros garantida por real pago hoje</small>`}</div>
+  </div>
+  <div class="panel">
+    <h2>📋 Parcelas selecionadas para adiantamento (${ps.ordem==='ultimas'?'da última para a primeira':'das próximas em diante'})</h2>
+    <div class="tw" style="max-height:360px"><table>
+      <tr><th class="l">Parcela</th><th class="l">Vencimento</th><th>Valor original</th><th>Desconto de juros</th><th>Valor hoje</th>${isConj?'<th>Cada um (50%)</th>':''}</tr>
+      ${ps.rows.map(r=>`<tr>
+        <td class="l"><b>${r.numParc}ª parcela</b></td>
+        <td class="l">${lab(r.ymParc)} <small class="note">(${r.dist}m)</small></td>
+        <td>${brl(r.original)}</td>
+        <td class="pos">−${brl(r.desc)} <small>(${r.descPct}%)</small></td>
+        <td><b>${brl(r.vp)}</b></td>
+        ${isConj?`<td class="col-j">${brl(r.vp/2)}</td>`:''}
+      </tr>`).join('')}
+      <tr class="tot">
+        <td class="l">TOTAL (${ps.qtd} ${ps.qtd===1?'parcela':'parcelas'})</td>
+        <td></td>
+        <td>${brl(ps.nominal)}</td>
+        <td class="pos">−${brl(ps.descontoTotal)} (${ps.descontoPct}%)</td>
+        <td>${brl(ps.custoHoje)}</td>
+        ${isConj?`<td>${brl(ps.custoHoje/2)}</td>`:''}
+      </tr>
+    </table></div>
+  </div>`:`
   <div class="cards">
     <div class="card c-pos"><small>Economia total em juros</small><b class="pos">${brl(sim.jurosEcon)}</b><small class="sub">Juros originais: ${brl(sim.orig.jurosTotal)} → Novo: ${brl(sim.novo.jurosTotal)}</small></div>
     <div class="card c-pos"><small>${sim.modo==='prazo'?'Prazo antecipado':'Alívio na parcela mensal'}</small><b>${sim.modo==='prazo'?(sim.novo.meses===0?'Quitação imediata!':`${sim.mesesEcon} mês(es) a menos`):`${brl(sim.pmtEcon)}/mês`}</b><small class="sub">${sim.modo==='prazo'?`De ${sim.orig.meses}x (${lab(sim.fimOrig)}) → ${sim.novo.meses}x (${lab(sim.fimNovo)})`:`Nova parcela: ${brl(sim.pmtNew)}/mês`}</small></div>
     <div class="card"><small>Saldo devedor pós-amortização</small><b>${brl(Math.max(0,sim.saldo-sim.extra))}</b><small class="sub">Aporte aplicado: ${brl(sim.extra)}</small></div>
     <div class="card"><small>Retorno total do aporte</small><b>${sim.extra>0?Math.round((sim.jurosEcon/sim.extra)*100)+'%':'–'}</b><small class="sub">Economia de juros sobre valor amortizado</small></div>
-  </div>
+  </div>`}
   <div class="panel"><h2>Evolução do saldo devedor: Original × Amortizado</h2><canvas id="c-amort" height="105"></canvas></div>`;
 }
 function drawAmort(){
-  const sim=amortSim(S.extras.amort||{}),c=document.getElementById('c-amort');if(!c)return;
+  const a=S.extras.amort||{};
+  const linkedLoan=a.offId?S.off.find(o=>String(o.id)===String(a.offId)):null;
+  const sim=a.simTipo==='valor'?amortSim(a):amortSim({...a,aporteExtra:amortParcSim(a,linkedLoan).custoHoje,modo:'prazo'});
+  const c=document.getElementById('c-amort');if(!c)return;
   const maxM=Math.max(sim.orig.path.length,sim.novo.path.length);
   const L=Array.from({length:maxM},(_,i)=>i===0?'Hoje':lab(addM(S.settings.base,i-1)));
   const pad=arr=>Array.from({length:maxM},(_,i)=>arr[i]!=null?arr[i]:0);
   charts.push(new Chart(c,{type:'line',data:{labels:L,datasets:[
     {label:'Sem amortizar (Original)',data:pad(sim.orig.path),borderColor:'#80868f',pointRadius:0,tension:.15},
-    {label:'Com amortização extra',data:pad(sim.novo.path),borderColor:'#2b8a3e',borderWidth:3,pointRadius:0,tension:.15}]},
+    {label:'Com adiantamento / amortização',data:pad(sim.novo.path),borderColor:'#4AD295',borderWidth:3,pointRadius:0,tension:.15}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 function fireDefaults(){
@@ -3143,6 +3245,8 @@ function act(el){
   if(a==='cenmode'){cenMode=el.dataset.mode||'cen';render();return}
   if(a==='histmode'){histMode=el.dataset.mode||'faturas';render();return}
   if(a==='amort-use-fgts'){S.extras.amort=S.extras.amort||{};S.extras.amort.aporteExtra=+el.dataset.val||0;save();render();return}
+  if(a==='amort-tipo'){S.extras.amort=S.extras.amort||{};S.extras.amort.simTipo=el.dataset.tipo==='valor'?'valor':'parcelas';save();render();return}
+  if(a==='amort-qtd'){S.extras.amort=S.extras.amort||{};S.extras.amort.qtdParc=Math.max(1,+el.dataset.qtd||1);save();render();return}
   if(a==='fire-fill'){
     const def=fireDefaults();S.extras.fire=S.extras.fire||{};
     S.extras.fire.gastoMensal=def.custoVida;
@@ -3247,7 +3351,7 @@ function act(el){
       const jurosMes=st.hasRate?st.taxaMensal:(+S.extras.amort?.jurosMes||0.85);
       const r=jurosMes/100,rem=Math.max(1,st.faltam);
       const pv=st.hasRate?st.pvHoje:(r>0?st.pmt*(1-Math.pow(1+r,-rem))/r:st.restVal);
-      S.extras.amort=Object.assign(S.extras.amort||{},{offId:String(o.id),nome:o.nome,pmt:+st.pmt.toFixed(2),meses:rem,jurosMes,saldo:Math.round(pv)});
+      S.extras.amort=Object.assign(S.extras.amort||{},{offId:String(o.id),nome:o.nome,pmt:+st.pmt.toFixed(2),meses:rem,jurosMes,saldo:Math.round(pv),simTipo:'parcelas',qtdParc:1,ordemParc:'ultimas'});
     }
     cenMode='amort';tab='cen';save();render();return;
   }
