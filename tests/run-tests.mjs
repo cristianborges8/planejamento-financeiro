@@ -885,5 +885,35 @@ test('15. Referência por data de pagamento/vencimento: compras de novembro paga
   assert.ok(res.htmlMes.includes('info-tip') && res.htmlMes.includes('data de pagamento/vencimento'), 'Resumo do Mês exibe tooltip discreto de data de pagamento');
 });
 
+test('16. Receita no último dia do mês anterior (salário do Pedro para pagar o mês seguinte) calcula data e ordena antes do dia 07', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    const salP = { nome: 'Salário Pedro', quem: 'Pedro', kind: 'receita', valor: 9000, vencTipo: 'ultimo_dia_ant', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' };
+    const salC = { nome: 'Salário Cristian', quem: 'Cristian', kind: 'receita', valor: 12000, vencTipo: '5_util', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' };
+    S = mig({ cards: [], tx: [], off: [salC, salP], settings: { base: '2026-12', horizon: 6 } });
+    tab = 'mes';
+    render();
+    const htmlMes = document.getElementById('main').innerHTML;
+    ({
+      dez26: vencLabel(salP, '2026-12'),
+      jan27: vencLabel(salP, '2027-01'),
+      mar27: vencLabel(salP, '2027-03'),
+      mar28: vencLabel(salP, '2028-03'),
+      fev27_util: vencLabel({ vencTipo: 'ultimo_util_ant' }, '2027-02'),
+      sortP: effectiveSortKey(salP, '2026-12'),
+      sortC: effectiveSortKey(salC, '2026-12'),
+      htmlMes
+    })
+  `, ctx);
+
+  assert.equal(res.dez26, 'Últ. dia ant. (30/11)');
+  assert.equal(res.jan27, 'Últ. dia ant. (31/12)');
+  assert.equal(res.mar27, 'Últ. dia ant. (28/02)');
+  assert.equal(res.mar28, 'Últ. dia ant. (29/02)', 'ano bissexto');
+  assert.equal(res.fev27_util, 'Últ. útil ant. (29/01)');
+  assert.ok(res.sortP < res.sortC, 'salário do Pedro (30/11) deve ordenar antes do 5º dia útil do Cristian (07/12)');
+  assert.ok(res.htmlMes.includes('Últ. dia ant. (30/11)'), 'Resumo do Mês exibe 30/11 para o salário do Pedro em dez/26');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
 if (failed > 0) process.exit(1);

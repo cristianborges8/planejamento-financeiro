@@ -242,7 +242,7 @@ const offQuem=(o,ym)=>(o?.quemMes&&ym&&o.quemMes[ym])?o.quemMes[ym]:(o?.quem||'C
 const hasQuemOverride=(o,ym)=>!!(o?.quemMes&&ym&&o.quemMes[ym]&&o.quemMes[ym]!==o.quem);
 const projActive=(p,ym)=>p&&p.ativo!==false&&(p.aporteMensal||0)>0&&(!p.inicio||ym>=p.inicio)&&(!p.mesAlvo||ym<=p.mesAlvo);
 
-const VENC_TIPOS={fixo:'Dia fixo','5_util':'5º dia útil',ultimo_dia:'Último dia',ultimo_util:'Último dia útil'};
+const VENC_TIPOS={fixo:'Dia fixo','5_util':'5º dia útil',ultimo_dia_ant:'Últ. dia (mês ant.)',ultimo_util_ant:'Últ. útil (mês ant.)',ultimo_dia:'Último dia',ultimo_util:'Último dia útil'};
 function easterDate(y){
   const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
   const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
@@ -274,23 +274,31 @@ function lastBizDay(ym){
   for(let d=dim;d>=1;d--){if(isBizDay(y,m,d))return d}
   return dim;
 }
-function effectiveDay(o,ym){
+function effectiveDateInfo(o,ym){
   if(!o)return null;
-  const t=o.vencTipo||'fixo',dim=daysInMonth(ym);
-  if(t==='5_util')return nthBizDay(ym,5);
-  if(t==='ultimo_dia')return dim;
-  if(t==='ultimo_util')return lastBizDay(ym);
-  if(!o.venc)return null;
-  return Math.min(Math.max(1,+o.venc),dim);
-}
-function vencLabel(o,ym){
-  const d=effectiveDay(o,ym);
-  if(!d)return '–';
   const t=o.vencTipo||'fixo';
-  if(t==='5_util')return `5º útil (dia ${d})`;
-  if(t==='ultimo_dia')return `Últ. dia (${d})`;
-  if(t==='ultimo_util')return `Últ. útil (${d})`;
-  return `dia ${d}`;
+  if(t==='ultimo_dia_ant'){const p=addM(ym,-1);return {ym:p,day:daysInMonth(p),isPrevMonth:true,sortKey:0}}
+  if(t==='ultimo_util_ant'){const p=addM(ym,-1);return {ym:p,day:lastBizDay(p),isPrevMonth:true,sortKey:0}}
+  const dim=daysInMonth(ym);
+  if(t==='5_util'){const d=nthBizDay(ym,5);return {ym,day:d,isPrevMonth:false,sortKey:d}}
+  if(t==='ultimo_dia')return {ym,day:dim,isPrevMonth:false,sortKey:dim};
+  if(t==='ultimo_util'){const d=lastBizDay(ym);return {ym,day:d,isPrevMonth:false,sortKey:d}}
+  if(!o.venc)return null;
+  const d=Math.min(Math.max(1,+o.venc),dim);
+  return {ym,day:d,isPrevMonth:false,sortKey:d};
+}
+function effectiveDay(o,ym){return effectiveDateInfo(o,ym)?.day??null}
+function effectiveSortKey(o,ym){const di=effectiveDateInfo(o,ym);return di?di.sortKey:99}
+function vencLabel(o,ym){
+  const di=effectiveDateInfo(o,ym);
+  if(!di)return '–';
+  const t=o.vencTipo||'fixo',dd=String(di.day).padStart(2,'0'),mm=di.ym.slice(5);
+  if(t==='5_util')return `5º útil (dia ${di.day})`;
+  if(t==='ultimo_dia_ant')return `Últ. dia ant. (${dd}/${mm})`;
+  if(t==='ultimo_util_ant')return `Últ. útil ant. (${dd}/${mm})`;
+  if(t==='ultimo_dia')return `Últ. dia (${di.day})`;
+  if(t==='ultimo_util')return `Últ. útil (${di.day})`;
+  return `dia ${di.day}`;
 }
 
 function compute(n){
@@ -387,7 +395,7 @@ const TAB_HINTS={
   irpf:['Dossiê IRPF & Conciliação Fiscal','Comprovação anual das transferências (Decred / e-Financeira), deduções por CPF e saldos em 31/12.'],
   prem:['Configurações & Backups','Mês base, cartões, guia de uso, exportação JSON e 5 pontos de restauração automáticos.']
 };
-const REF_TIP='Referência por data de pagamento/vencimento: cada mês reúne a fatura paga neste mês (mesmo de compras do mês anterior, ex.: compras de nov pagas em 07/dez) + todas as contas com vencimento até o fim do mês, para já ter provisionado no dia 07 o total necessário do mês.';
+const REF_TIP='Referência por data de pagamento/vencimento: cada mês reúne a fatura paga neste mês (mesmo de compras do mês anterior, ex.: compras de nov pagas em 07/dez) + todas as contas com vencimento até o fim do mês, além das receitas usadas para pagá-las (ex.: salário no último dia do mês anterior via "Últ. dia (mês ant.)" + 5º dia útil).';
 const infoTip=(txt=REF_TIP)=>`<span class="info-tip" tabindex="0" title="${esc(txt)}" aria-label="${esc(txt)}">ⓘ</span>`;
 const tabHint=t=>TAB_HINTS[t]?`<div class="tab-hint no-print"><div><span class="tab-title">${TAB_HINTS[t][0]}</span><span>${TAB_HINTS[t][1]}</span></div><button class="b g" type="button" data-act="open-guide" style="padding:4px 10px;font-size:12px;white-space:nowrap">❓ Como usar</button></div>`:'';
 function welcomeBanner(){
@@ -1269,11 +1277,11 @@ function rMes(){
   }
   const offAmt=o=>frozen?(+o.valor||0):offV(o,ym);
   const items=rawItems.map(i=>({...i,valor:i.valor*weight(i.quem)})).filter(i=>i.valor!==0).sort((a,b)=>b.valor-a.valor);
-  const off=offAll.filter(o=>weight(offQuem(o,ym))>0).sort((a,b)=>(a.kind==='receita'?0:1)-(b.kind==='receita'?0:1)||(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99));
+  const off=offAll.filter(o=>weight(offQuem(o,ym))>0).sort((a,b)=>(a.kind==='receita'?0:1)-(b.kind==='receita'?0:1)||effectiveSortKey(a,ym)-effectiveSortKey(b,ym));
   const offDesp=off.filter(o=>o.kind!=='receita'&&!isOffOnCard(o)),nPaid=offDesp.filter(o=>isPaid(ym,o.id)).length;
   const offOnCardN=off.filter(o=>isOffOnCard(o)).length;
   const renda=off.filter(o=>o.kind==='receita').reduce((a,o)=>a+offAmt(o)*weight(offQuem(o,ym)),0);
-  const recDates=offAll.filter(o=>o.kind==='receita'&&effectiveDay(o,ym)).sort((a,b)=>(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99)).map(o=>`${o.quem==='Conjunto'?'Casal':o.quem}: ${vencLabel(o,ym)}`).join(' · ');
+  const recDates=offAll.filter(o=>o.kind==='receita'&&effectiveDateInfo(o,ym)).sort((a,b)=>effectiveSortKey(a,ym)-effectiveSortKey(b,ym)).map(o=>`${o.quem==='Conjunto'?'Casal':o.quem}: ${vencLabel(o,ym)}`).join(' · ');
   const cat={};items.forEach(i=>cat[i.cat]=(cat[i.cat]||0)+i.valor);
   const pend=S.tx.filter(x=>x.rev&&x.fatura===ym).length,i=Ms.indexOf(ym);
   const status=frozen?'fechamento congelado 🔒':ym<base?'fatura real':ym===base?'fatura atual':'projeção';
@@ -2553,7 +2561,7 @@ function rFora(){
   const catOpts=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===(sel||'Outros')?'selected':''}>${esc(c)}</option>`).join('');
   const pagoPorOpts=sel=>[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','💳 No cartão (já na fatura)']].map(([k,v])=>`<option value="${k}" ${(sel||'Cristian')===k?'selected':''}>${v}</option>`).join('');
   const vencTipoOpts=sel=>Object.entries(VENC_TIPOS).map(([k,v])=>`<option value="${k}" ${(sel||'fixo')===k?'selected':''}>${v}</option>`).join('');
-  const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),onCard=isOffOnCard(o),ds=active&&!isRec?dueStatus(o,ref):null,vt=o.vencTipo||'fixo',effD=effectiveDay(o,ref),oq=offQuem(o,ref),ov=hasQuemOverride(o,ref);return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':onCard?'opacity:.8':''}">
+  const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),onCard=isOffOnCard(o),ds=active&&!isRec?dueStatus(o,ref):null,vt=o.vencTipo||'fixo',di=effectiveDateInfo(o,ref),oq=offQuem(o,ref),ov=hasQuemOverride(o,ref);return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':onCard?'opacity:.8':''}">
    <td class="l"><input class="d" data-f="nome" value="${esc(o.nome)}"></td>
    ${isRec?'':`<td class="l">${onCard?'<span class="due-badge due-later" title="Pago no cartão — não soma em dobro">💳 Cartão</span>':active?`<input type="checkbox" data-paid="${o.id}" data-ym="${ref}" ${ok?'checked':''} title="Marcar como pago em ${lab(ref)}">`:'–'}</td>`}
    ${isRec?'':`<td class="l"><select data-f="cat">${catOpts(o.cat)}</select></td>`}
@@ -2561,8 +2569,8 @@ function rFora(){
    ${isRec?'':`<td class="l"><select data-f="pagoPor" title="De qual conta/salário sai o pagamento (ou se já é pago no cartão)">${pagoPorOpts(o.pagoPor)}</select></td>`}
    <td><input type="number" step="0.01" data-f="valor" value="${o.valor}"></td>
    <td class="l"><div style="display:inline-flex;align-items:center;gap:5px">
-     <select data-f="vencTipo" style="width:118px">${vencTipoOpts(vt)}</select>
-     ${vt==='fixo'?`<input type="number" min="1" max="31" data-f="venc" value="${o.venc||''}" placeholder="dia" style="width:52px">`:`<span class="pill-orig" style="margin:0" title="Data calculada em ${lab(ref)}">dia ${effD}</span>`}
+     <select data-f="vencTipo" style="width:138px">${vencTipoOpts(vt)}</select>
+     ${vt==='fixo'?`<input type="number" min="1" max="31" data-f="venc" value="${o.venc||''}" placeholder="dia" style="width:52px">`:di?`<span class="pill-orig" style="margin:0" title="${di.isPrevMonth?`Recebido no mês anterior (${String(di.day).padStart(2,'0')}/${di.ym.slice(5)}) para pagar as contas de ${lab(ref)}`:`Data calculada em ${lab(ref)}`}">${di.isPrevMonth?`${String(di.day).padStart(2,'0')}/${di.ym.slice(5)}`:`dia ${di.day}`}</span>`:''}
      ${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:''}
    </div></td>
    <td class="l"><select data-f="freq"><option value="mensal" ${o.freq!=='anual'?'selected':''}>Mensal</option><option value="anual" ${o.freq==='anual'?'selected':''}>Anual</option></select></td>
@@ -2572,8 +2580,8 @@ function rFora(){
    <td><input type="number" step="0.1" data-f="reaj" value="${o.reaj||''}" placeholder="0" style="width:60px"></td>
    <td><span class="tag" style="background:${bg};color:${fg}">${t}</span></td>
    <td><button class="b r" data-act="del-off">×</button></td></tr>`};
-  const recSorted=[...rec].sort((a,b)=>(effectiveDay(a,ref)||99)-(effectiveDay(b,ref)||99));
-  const desGroups=cats.map(c=>({c,l:des.filter(o=>(o.cat||'Outros')===c).sort((a,b)=>(effectiveDay(a,ref)||99)-(effectiveDay(b,ref)||99))})).filter(g=>g.l.length>0);
+  const recSorted=[...rec].sort((a,b)=>effectiveSortKey(a,ref)-effectiveSortKey(b,ref));
+  const desGroups=cats.map(c=>({c,l:des.filter(o=>(o.cat||'Outros')===c).sort((a,b)=>effectiveSortKey(a,ref)-effectiveSortKey(b,ref))})).filter(g=>g.l.length>0);
   return `<div class="bar" style="justify-content:space-between;margin-bottom:10px">
     <div class="bar" style="margin:0"><b>Mês de referência ${infoTip()}</b><select id="fom">${Ms.map(m=>`<option value="${m}" ${m===ref?'selected':''}>${lab(m)}</option>`).join('')}</select></div>
     <div class="bar" style="margin:0">
@@ -2595,7 +2603,7 @@ function rFora(){
     <div class="bar" style="justify-content:space-between"><h2 style="margin:0">💰 Rendas (Entradas) <span class="note">· ${brl(renda)} em ${lab(ref)}</span></h2>
       <button class="b g" data-act="add-off" data-cat="Renda" data-kind="receita" data-quem="Cristian">+ Adicionar Renda</button>
     </div>
-    <div class="note" style="margin-bottom:8px">💡 Em <b>Dia / Regra</b> você pode escolher <b>5º dia útil</b> (calcula automaticamente descontando sábados, domingos e feriados nacionais) ou <b>Último dia</b> do mês.</div>
+    <div class="note" style="margin-bottom:8px">💡 Em <b>Dia / Regra</b>: use <b>5º dia útil</b> (ex.: Cristian em 07/12) ou <b>Últ. dia (mês ant.)</b> (ex.: Pedro recebe em 30/11 para pagar as contas de dez/26).</div>
     ${recSorted.length?`<div class="tw"><table><tr><th class="l">Nome</th><th class="l">Quem</th><th>Valor</th><th class="l">Dia / Regra</th><th class="l">Frequência</th><th class="l">Início</th><th class="l">Fim</th><th>Parc.</th><th>Reaj. %</th><th></th><th></th></tr>${recSorted.map(o=>row(o,true)).join('')}</table></div>`:'<div class="note">Nenhuma renda cadastrada.</div>'}
   </div>
   <div class="panel">
