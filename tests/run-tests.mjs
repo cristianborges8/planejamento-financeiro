@@ -840,5 +840,50 @@ test('14. Simulador de Amortização oculta FGTS para veículo e simula adiantar
   assert.ok(res.htmlCarParc.includes('48ª parcela') && res.htmlCarParc.includes('Quitar tudo'), 'interface exibe tabela de parcelas e atalhos rápidos');
 });
 
+test('15. Referência por data de pagamento/vencimento: compras de novembro pagas em 07/12 entram sempre em dez/26', () => {
+  const { ctx } = createAppContext();
+  // Planilha SEM título "Fechada - Dezembro/2026" (e apenas compras de novembro), mas com Vencimento 07/12/2026
+  const buf = makeWorkbookBuffer([
+    ['Cartão', 'Vencimento', 'Valor'],
+    ['Cartao Principal - final 7283', '07/12/2026', 'R$ 1.500,00'],
+    [],
+    ['Data', 'Lançamento', 'Valor'],
+    ['05/11/2026', 'Mercado Novembro', 900.0],
+    ['30/11/2026', 'Farmácia Fim de Novembro', 600.0]
+  ]);
+  ctx.__buf = buf;
+  const res = vm.runInContext(`
+    const imp = parseFaturaBuffer(__buf, 'fatura-sem-titulo.xlsx');
+    S = mig({
+      cards: [],
+      tx: [],
+      off: [
+        { id: 1, nome: 'Salário Cristian', quem: 'Cristian', kind: 'receita', valor: 10000, vencTipo: '5_util', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' },
+        { id: 2, nome: 'Parcela Carro', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2378.59, venc: 26, inicio: '2026-01', fim: '2029-12', np: 48, cat: 'Transporte', freq: 'mensal' }
+      ],
+      settings: { base: '2026-12', horizon: 6 }
+    });
+    IMP = imp;
+    markDups(IMP);
+    confirmImport('replace');
+    S.tx.forEach(x => { x.rev = false; });
+    const dez = monthLiveTotals('2026-12');
+    const nov = monthLiveTotals('2026-11');
+    tab = 'mes';
+    render();
+    const htmlMes = document.getElementById('main').innerHTML;
+    ({ imp, card: S.cards[0], dezCard: dez.sp.Conjunto, dezOff: dez.offConj, novCard: nov.sp.Conjunto, htmlMes })
+  `, ctx);
+
+  assert.equal(res.imp.fatura, '2026-12', 'mês da fatura deve seguir o Vencimento (07/12/2026 -> 2026-12), não as datas de compra em nov');
+  assert.equal(res.imp.vencimento, '2026-12-07');
+  assert.equal(res.imp.vencDia, 7);
+  assert.equal(res.card.vencDia, 7, 'vencDia salvo no cartão');
+  approx(res.dezCard, 1500, 'compras de nov pagas em 07/12 somam no mês de pagamento dez/26');
+  approx(res.dezOff, 2378.59, 'contas com vencimento até o fim de dez/26 somam junto em dez/26');
+  approx(res.novCard, 0, 'não entra indevidamente em nov/26');
+  assert.ok(res.htmlMes.includes('info-tip') && res.htmlMes.includes('data de pagamento/vencimento'), 'Resumo do Mês exibe tooltip discreto de data de pagamento');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
 if (failed > 0) process.exit(1);

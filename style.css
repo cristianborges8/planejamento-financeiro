@@ -788,6 +788,8 @@ tr.sub-j td{background:rgba(74,210,149,.10)!important;color:var(--pos)}
 tr.sub-j50 td{background:rgba(74,210,149,.16)!important;color:var(--pos);font-size:13.5px}
 
 .pill-orig{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);margin-left:6px}
+.info-tip{display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--muted);cursor:help;margin-left:4px;opacity:.82;vertical-align:middle;transition:color .15s,opacity .15s}
+.info-tip:hover,.info-tip:focus{color:var(--azure);opacity:1;outline:0}
 .det-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:10px 6px;text-align:left;white-space:normal}
 .det-box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
 .det-box h4{margin:0 0 8px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--line)}

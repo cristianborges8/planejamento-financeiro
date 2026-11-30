@@ -106,7 +106,7 @@ const cur=x=>x.fatura===S.settings.base;
 const live=x=>x.ativo&&!x.rev&&x.tipo!=='ignorar';
 const getCard=cid=>cid?(S.cards||[]).find(c=>c.id===cid)||null:null;
 const isClosedCard=cid=>getCard(cid)?.status==='encerrado';
-function upsertCard({id,nome,final,status}){
+function upsertCard({id,nome,final,status,vencDia}){
   if(!id)return null;
   S.cards=S.cards||[];
   let c=S.cards.find(x=>x.id===id);
@@ -114,8 +114,9 @@ function upsertCard({id,nome,final,status}){
     if(nome)c.nome=nome;
     if(final)c.final=final;
     if(status)c.status=status;
+    if(vencDia)c.vencDia=vencDia;
   }else{
-    c={id,nome:nome||('Cartão final '+final),final:final||id,status:status||'ativo'};
+    c={id,nome:nome||('Cartão final '+final),final:final||id,status:status||'ativo',...(vencDia?{vencDia}:{})};
     S.cards.push(c);
   }
   return c;
@@ -386,6 +387,8 @@ const TAB_HINTS={
   irpf:['Dossiê IRPF & Conciliação Fiscal','Comprovação anual das transferências (Decred / e-Financeira), deduções por CPF e saldos em 31/12.'],
   prem:['Configurações & Backups','Mês base, cartões, guia de uso, exportação JSON e 5 pontos de restauração automáticos.']
 };
+const REF_TIP='Referência por data de pagamento/vencimento: cada mês reúne a fatura paga neste mês (mesmo de compras do mês anterior, ex.: compras de nov pagas em 07/dez) + todas as contas com vencimento até o fim do mês, para já ter provisionado no dia 07 o total necessário do mês.';
+const infoTip=(txt=REF_TIP)=>`<span class="info-tip" tabindex="0" title="${esc(txt)}" aria-label="${esc(txt)}">ⓘ</span>`;
 const tabHint=t=>TAB_HINTS[t]?`<div class="tab-hint no-print"><div><span class="tab-title">${TAB_HINTS[t][0]}</span><span>${TAB_HINTS[t][1]}</span></div><button class="b g" type="button" data-act="open-guide" style="padding:4px 10px;font-size:12px;white-space:nowrap">❓ Como usar</button></div>`:'';
 function welcomeBanner(){
   if(localStorage.getItem('pf-onboard-seen')==='1')return '';
@@ -1312,9 +1315,9 @@ function rMes(){
   return `<div class="bar" style="justify-content:space-between;margin-bottom:14px">
     <div class="bar" style="margin:0">
       <button class="b g" data-mes="${Ms[Math.max(0,i-1)]}">◀</button>
-      <select id="msel">${Ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${lab(m)}${S.extras.closedMonths?.[m]?' 🔒':''}</option>`).join('')}</select>
+      <select id="msel" title="Mês de referência pela data de pagamento / vencimento">${Ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${lab(m)}${S.extras.closedMonths?.[m]?' 🔒':''}</option>`).join('')}</select>
       <button class="b g" data-mes="${Ms[Math.min(Ms.length-1,i+1)]}">▶</button>
-      <span class="pill-orig">${status}</span>
+      <span class="pill-orig">${status}</span>${infoTip()}
     </div>
     <div class="bar" style="margin:0">
       <button class="b g" data-act="go-tab" data-go="imp">📥 Importar fatura</button>
@@ -2238,7 +2241,7 @@ function rLanc(){
   </div>
   <datalist id="cats">${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</datalist>
   ${batchBar(rows,false)}
-  <div class="tw"><table><tr><th class="l"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sel-all-tx" ${allChecked?'checked':''} title="Selecionar todos visíveis"> Descrição</label></th><th class="l">Data</th><th>Parcela</th><th>Valor</th><th class="l">Tipo</th><th class="l">Quem</th><th class="l">Categoria</th><th class="l">Até (mês)</th><th class="l">Ativo</th><th></th></tr>
+  <div class="tw"><table><tr><th class="l"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sel-all-tx" ${allChecked?'checked':''} title="Selecionar todos visíveis"> Descrição</label></th><th class="l">Data compra ${infoTip('Data em que a compra ocorreu. Para o controle do mês, sempre vale o mês de vencimento/pagamento da fatura selecionada no filtro acima.')}</th><th>Parcela</th><th>Valor</th><th class="l">Tipo</th><th class="l">Quem</th><th class="l">Categoria</th><th class="l">Até (mês)</th><th class="l">Ativo</th><th></th></tr>
   ${rows.map(x=>`<tr data-id="${x.id}"><td class="l"><div style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-sel="${x.id}" ${SEL.has(x.id)?'checked':''}><input class="d" data-f="desc" value="${esc(x.desc)}">${cardBadge(x)}</div></td>
    <td class="l"><input type="date" data-f="data" value="${x.data}"></td>
    <td>${x.tot?`<input type="number" style="width:46px" data-f="cur" value="${x.cur}">/<input type="number" style="width:46px" data-f="tot" value="${x.tot}">`:''}</td>
@@ -2572,7 +2575,7 @@ function rFora(){
   const recSorted=[...rec].sort((a,b)=>(effectiveDay(a,ref)||99)-(effectiveDay(b,ref)||99));
   const desGroups=cats.map(c=>({c,l:des.filter(o=>(o.cat||'Outros')===c).sort((a,b)=>(effectiveDay(a,ref)||99)-(effectiveDay(b,ref)||99))})).filter(g=>g.l.length>0);
   return `<div class="bar" style="justify-content:space-between;margin-bottom:10px">
-    <div class="bar" style="margin:0"><b>Mês de referência</b><select id="fom">${Ms.map(m=>`<option value="${m}" ${m===ref?'selected':''}>${lab(m)}</option>`).join('')}</select></div>
+    <div class="bar" style="margin:0"><b>Mês de referência ${infoTip()}</b><select id="fom">${Ms.map(m=>`<option value="${m}" ${m===ref?'selected':''}>${lab(m)}</option>`).join('')}</select></div>
     <div class="bar" style="margin:0">
       <button class="b" data-act="add-off" data-cat="Outros" data-kind="despesa">+ Nova Despesa</button>
       <button class="b g" data-act="add-loan">🚗 + Financiamento</button>
@@ -3030,7 +3033,7 @@ function rPrem(){
     <div class="panel" style="flex:1;min-width:290px">
       <h2>Premissas gerais</h2>
       <div class="grid2" style="margin-bottom:8px">
-        <label>Mês da fatura atual (base)</label><input type="month" data-s="base" value="${s.base}">
+        <label>Mês base (pagamento/venc.) ${infoTip()}</label><input type="month" data-s="base" value="${s.base}">
         <label>Meses projetados no Cartão</label><input type="number" data-s="horizon" value="${s.horizon}" min="1" max="36">
       </div>
       <div class="note">Fluxo, Geral e Mensal projetam até <b>dezembro do ano seguinte ao mês base</b> (${lab(nextYearDec())}), ajustável no seletor "Projetar até".</div>
@@ -3474,11 +3477,16 @@ function parseFaturaBuffer(buf,fileName='fatura.xlsx'){
   if(hi<0)return {error:'Não encontrei o cabeçalho (Lançamento / Valor).'};
   const col={};rows[hi].forEach((c,i)=>{if(c!=null){const k=norm(c);col[k]=i;if(/^valor\s*\(/.test(k)&&col.valor==null)col.valor=i}});
   const get=(r,n)=>col[n]==null?null:r[col[n]];
-  let fatura=null,oficial='',cardNome='',cardFinal='',isAberta=false;
+  let fatura=null,vencimento='',vencDia=null,oficial='',cardNome='',cardFinal='',isAberta=false;
   rows.slice(0,hi).forEach((r,ri)=>r.forEach((c,ci)=>{
     if(typeof c!=='string')return;
     const m=c.match(/(Fechada|Aberta)\s*-\s*([\p{L}]+)\/(\d{4})/iu);
-    if(m){fatura=ym2(m[3],MESES[norm(m[2])]||1);isAberta=/aberta/i.test(m[1])}
+    if(m){if(!fatura)fatura=ym2(m[3],MESES[norm(m[2])]||1);isAberta=/aberta/i.test(m[1])}
+    if(/^vencimento$/.test(norm(c))){
+      const t=rows[ri+1]&&rows[ri+1][ci];
+      const vd=pDate(t);
+      if(vd){vencimento=vd;vencDia=+vd.slice(8,10)||null;fatura=vd.slice(0,7)}
+    }
     if(/^valor(\s*\(|$)/.test(norm(c))){
       const t=rows[ri+1]&&rows[ri+1][ci];
       const nv=pVal(t);
@@ -3552,7 +3560,7 @@ function parseFaturaBuffer(buf,fileName='fatura.xlsx'){
   if(!fatura){const mx=tx.map(x=>x.data).sort().pop();fatura=mx?mx.slice(0,7):S.settings.base}
   const allParc=tx.length>0&&tx.every(x=>x.tipo==='parcelada');
   const cardStatus=existingCard?.status||(isAberta&&allParc?'encerrado':'ativo');
-  return {tx,skipped,fatura,oficial,name:fileName,cardId,cardFinal,cardNome:cardNome||existingCard?.nome||(cardFinal?`Cartão final ${cardFinal}`:'Cartão Principal'),cardStatus,onlyParc:cardStatus==='encerrado',isAberta};
+  return {tx,skipped,fatura,vencimento,vencDia,oficial,name:fileName,cardId,cardFinal,cardNome:cardNome||existingCard?.nome||(cardFinal?`Cartão final ${cardFinal}`:'Cartão Principal'),cardStatus,onlyParc:cardStatus==='encerrado',isAberta};
 }
 function parseFatura(file){
   if(!file)return;
@@ -3570,7 +3578,7 @@ function confirmImport(mode='merge'){
   const ex=S.tx.filter(x=>x.fatura===fat&&sameCardScope(x,cid));
   if(mode==='replace'&&ex.length&&!confirm(`Já existem ${ex.length} lançamentos do cartão ${IMP.cardFinal||IMP.cardNome} em ${lab(fat)} (${ex.filter(x=>!x.rev).length} validados). Substituir apenas os itens deste cartão neste mês?`))return false;
   saveSnap(`Antes de importar fatura ${lab(fat)} · ${IMP.cardFinal||IMP.cardNome} (${mode==='replace'?'substituir':'mesclar'})`);
-  upsertCard({id:cid,nome:IMP.cardNome,final:IMP.cardFinal||cid,status:IMP.cardStatus||'ativo'});
+  upsertCard({id:cid,nome:IMP.cardNome,final:IMP.cardFinal||cid,status:IMP.cardStatus||'ativo',...(IMP.vencDia?{vencDia:IMP.vencDia}:{})});
   if(mode==='replace'){
     S.tx=S.tx.filter(x=>!(x.fatura===fat&&sameCardScope(x,cid)));
     listToImport.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat;x.cardId=cid;x.cardNome=IMP.cardNome});
@@ -3785,12 +3793,12 @@ function rImp(){
     const sk=IMP.skipped||[];
     pre=`<div class="panel"><h2>Pré-visualização &amp; Conferência: ${esc(IMP.name)}</h2>
     <div class="cards" style="margin-bottom:10px">
-      <div class="card"><small>Total oficial na planilha</small><b>${hasOf?brl(+IMP.oficial):'Não informado'}</b><small class="sub">${IMP.isAberta?'Fatura aberta (parcial)':'Fatura fechada'}</small></div>
+      <div class="card"><small>Total oficial na planilha</small><b>${hasOf?brl(+IMP.oficial):'Não informado'}</b><small class="sub">${IMP.isAberta?'Fatura aberta (parcial)':'Fatura fechada'}${IMP.vencimento?` · venc. ${fmtDateBR(IMP.vencimento)}`:''}</small></div>
       <div class="card"><small>Soma lida (${effList.length} itens)</small><b>${brl(soma)}</b><small class="sub">${nParc} parcelado(s)${nNeg?` · ${nNeg} crédito(s)/estorno(s)`:''}</small></div>
       <div class="card ${diff===null?'':bateu?'c-pos':'c-neg'}"><small>Conferência (Oficial − Lido)</small><b class="${diff===null?'':bateu?'pos':'neg'}">${diff===null?'–':bateu?'✓ R$ 0,00':brl(diff)}</b><small class="sub">${diff===null?'Informe o total oficial abaixo para conferir':bateu?'Fatura bateu no centavo!':'Verifique linhas ignoradas abaixo'}</small></div>
     </div>
     <div class="grid2" style="grid-template-columns:220px 1fr 220px 1fr;gap:8px 12px;margin-bottom:10px">
-      <label>Mês da fatura</label><input type="month" id="imfat" value="${IMP.fatura}">
+      <label>Mês de pagamento (fatura) ${infoTip('Sempre o mês em que a fatura vence/é paga (ex.: compras de nov pagas em 07/dez entram em dez/26).')}</label><input type="month" id="imfat" value="${IMP.fatura}">
       <label>Total oficial da fatura (R$)</label><input type="number" step="0.01" id="imof" value="${IMP.oficial}" placeholder="ex: 20994.42">
       <label>Nome do cartão</label><input id="imcard-nome" value="${esc(IMP.cardNome||'')}" placeholder="ex: Personnalite Mastercard">
       <label>Final do cartão</label><input id="imcard-final" value="${esc(IMP.cardFinal||'')}" placeholder="ex: 7283" style="width:110px">
@@ -4156,7 +4164,7 @@ function openQuickAdd(mode='cartao'){
       <label>Tipo</label><select id="qt">${opts(TIPOS,'variavel')}</select>
       <label>Parcelas</label><input id="qp" type="number" min="1" max="48" value="1">
       <label>Categoria</label><input id="qcat" list="qmcats" value="Sem categoria">
-      <label>Fatura</label><input id="qfat" type="month" value="${S.settings.base}">
+      <label>Fatura (pgto) ${infoTip('Mês em que esta fatura vence/será paga (ex.: compra em nov paga em 07/dez entra em dez/26).')}</label><input id="qfat" type="month" value="${S.settings.base}">
     </div>`:mode==='fora'?`<div class="qgrid">
       <label>Nome</label><input id="qd" placeholder="Ex.: Salário, Seguro Carro, Internet, PUC">
       <label>Valor (R$)</label><input id="qv" type="number" step="0.01" placeholder="0,00">
@@ -4166,7 +4174,7 @@ function openQuickAdd(mode='cartao'){
       <label>Regra de data</label><select id="qvt">${Object.entries(VENC_TIPOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
       <label>Dia (se fixo)</label><input id="qvenc" type="number" min="1" max="31" placeholder="Dia (1–31)">
       <label>Categoria</label><input id="qcat" list="qmcats" value="Moradia">
-      <label>Início</label><input id="qfat" type="month" value="${S.settings.base}">
+      <label>1º pagamento ${infoTip('Mês de vencimento/pagamento em que esta conta começa a valer.')}</label><input id="qfat" type="month" value="${S.settings.base}">
     </div>`:`<div class="qgrid">
       <label>Estimativa</label><input id="qd" list="qmpresets" placeholder="Ex.: Gasolina, Alimentação fora, Mercado">
       <datalist id="qmpresets">${EST_PRESETS.map(p=>`<option value="${esc(p.nome)}">${esc(p.cat)}</option>`).join('')}</datalist>
@@ -4203,7 +4211,8 @@ function openQuickAdd(mode='cartao'){
     const quem=qm.querySelector('#qq').value,cat=qm.querySelector('#qcat').value.trim()||'Outros',ym=qm.querySelector('#qfat').value||S.settings.base;
     if(mode==='cartao'){
       const np=Math.max(1,+qm.querySelector('#qp').value||1),tipo=np>1?'parcelada':qm.querySelector('#qt').value;
-      const o={id:Date.now(),data:new Date().toISOString().slice(0,10),desc,cur:np>1?1:null,tot:np>1?np:null,valor:val,tipo,cat,quem,cartao:'',fim:null,ativo:true,fatura:ym,rev:false};
+      const pc=(S.cards||[]).find(c=>c.status!=='encerrado')||(S.cards||[])[0]||null;
+      const o={id:Date.now(),data:new Date().toISOString().slice(0,10),desc,cur:np>1?1:null,tot:np>1?np:null,valor:val,tipo,cat,quem,cartao:'',cardId:pc?.id||'',cardNome:pc?.nome||'',fim:null,ativo:true,fatura:ym,rev:false};
       S.tx.push(o);remember(o);
     }else if(mode==='fora'){
       const kind=qm.querySelector('#qkind').value,venc=+qm.querySelector('#qvenc').value||null,vencTipo=qm.querySelector('#qvt')?.value||'fixo',pagoPor=qm.querySelector('#qppor')?.value||'Cristian';
