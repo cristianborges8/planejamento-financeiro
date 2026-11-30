@@ -15,7 +15,7 @@ const DEFAULT_VAR_ITEMS=[
   {id:6,ativo:false,nome:'Lazer / Passeios',quem:'Conjunto',cat:'Lazer',valor:0,fim:null}
 ];
 
-const EMPTY={tx:[],off:[],settings:{pctCristian:50,horizon:14,base:new Date().toISOString().slice(0,7),includeVar:true,varAmt:{Cristian:0,Pedro:0,Conjunto:0},varItems:[],saldoIni:{Cristian:0,Pedro:0},faturaOficial:0}};
+const EMPTY={tx:[],off:[],cards:[],settings:{pctCristian:50,horizon:14,base:new Date().toISOString().slice(0,7),includeVar:true,varAmt:{Cristian:0,Pedro:0,Conjunto:0},varItems:[],saldoIni:{Cristian:0,Pedro:0},faturaOficial:0}};
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const key=d=>{
   const b=norm(d).replace(/parcela\s*\d+\s*de\s*\d+/g,'').trim();
@@ -26,7 +26,7 @@ function splitCasa(d){const o=d.off||[],i=o.findIndex(x=>x.nome==='Aluguel+taxas
  const p=(nome,valor)=>({...b,id:id++,nome:nome+' (casa nova)',valor});
  o.splice(i,1,p('Aluguel',2158.18),p('Taxa de serviço',55.90),p('IPTU',161.77),p('Seguro incêndio',28.73))}
 function mig(d){
-  splitCasa(d);d.rules=d.rules||{};d.meta=d.meta||{};d.paid=d.paid||{};
+  splitCasa(d);d.rules=d.rules||{};d.meta=d.meta||{};d.paid=d.paid||{};d.cards=Array.isArray(d.cards)?d.cards:[];
   {const e=d.extras=d.extras||{};e.metas=e.metas||{};e.reserva=e.reserva||{meta:0,saldo:0,aporte:0,rend:0.8};e.inv=e.inv||[];e.saques=e.saques||[];e.compras=e.compras||[];e.cen=e.cen||{moradiaPct:0,rendaPct:0,varPct:0,extra:0,extraDe:'',quitarId:'',quitarMes:''};
     e.acertoPix=e.acertoPix||{};
     e.irpf=Object.assign({cristianNome:'Cristian',cristianCpf:'',pedroNome:'Pedro',pedroCpf:'',modo:'reembolso',uf:'SP',itcmdTeto:'',includeOffInCristian:true,useCalcIfNoPix:true,includeProjHealth:false,saldosAno:{}},e.irpf||{});
@@ -98,9 +98,40 @@ const ITCMD_UFS={
 let S=load(),view='casal',tab='geral',MS=null,charts=[],IMP=null,IMP_BANK=null,rulesOpen=false,currentUser=null,SEL=new Set();
 let geralMode='linhas',showPastMatrix=false,openVarQ=new Set(),openMesDet=new Set(),irpfYear='',waPreviewOpen=false,pixCfgOpen=false;
 let histMode='faturas',cenMode='cen',inflBaseYr='',inflCompYr='',auditFilter='',auditWho='',bankDefQuem='';
-const F={quem:'',tipo:'',txt:'',fat:null,rev:false,hf:null,rtxt:''};
+const F={quem:'',tipo:'',txt:'',fat:null,rev:false,hf:null,rtxt:'',card:''};
 const cur=x=>x.fatura===S.settings.base;
 const live=x=>x.ativo&&!x.rev&&x.tipo!=='ignorar';
+const getCard=cid=>cid?(S.cards||[]).find(c=>c.id===cid)||null:null;
+const isClosedCard=cid=>getCard(cid)?.status==='encerrado';
+function upsertCard({id,nome,final,status}){
+  if(!id)return null;
+  S.cards=S.cards||[];
+  let c=S.cards.find(x=>x.id===id);
+  if(c){
+    if(nome)c.nome=nome;
+    if(final)c.final=final;
+    if(status)c.status=status;
+  }else{
+    c={id,nome:nome||('Cartão final '+final),final:final||id,status:status||'ativo'};
+    S.cards.push(c);
+  }
+  return c;
+}
+function cardLabel(cid,fallback=''){
+  const c=getCard(cid);
+  if(c)return `${c.nome}${c.final&&!c.nome.includes(c.final)?' · '+c.final:''}${c.status==='encerrado'?' (encerrado)':''}`;
+  return fallback||(cid?`Cartão ${cid}`:'');
+}
+function closedCardHasNewerFat(cardId,fromFat,ym){
+  return S.tx.some(y=>live(y)&&y.cardId===cardId&&y.fatura>fromFat&&y.fatura<=ym);
+}
+function closedCardTxValAt(x,ym){
+  if(!live(x)||x.tipo!=='parcelada'||!x.tot||!x.cardId||!isClosedCard(x.cardId))return 0;
+  if(x.fatura>ym)return 0;
+  if(x.fatura<ym&&closedCardHasNewerFat(x.cardId,x.fatura,ym))return 0;
+  const d=diffM(x.fatura,ym);
+  return d>=0&&x.cur+d<=x.tot?x.valor:0;
+}
 const isPaid=(ym,k)=>!!(S.paid?.[ym]?.[k]);
 const setPaid=(ym,k,v)=>{S.paid=S.paid||{};S.paid[ym]=S.paid[ym]||{};if(v)S.paid[ym][k]=true;else delete S.paid[ym][k]};
 const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -153,7 +184,14 @@ function weight(q){
 }
 function split(fat=S.settings.base){
   const s={Cristian:0,Pedro:0,Conjunto:0};
-  S.tx.forEach(x=>{if(x.fatura===fat&&live(x))s[x.quem]=(s[x.quem]||0)+x.valor});
+  S.tx.forEach(x=>{
+    if(!live(x))return;
+    if(x.fatura===fat){s[x.quem]=(s[x.quem]||0)+x.valor}
+    else if(fat>=S.settings.base&&x.fatura<fat){
+      const cv=closedCardTxValAt(x,fat);
+      if(cv)s[x.quem]=(s[x.quem]||0)+cv;
+    }
+  });
   const m=s.Conjunto*0.5;
   return {...s,total:s.Cristian+s.Pedro+s.Conjunto,payC:s.Cristian+m,payP:s.Pedro+m};
 }
@@ -167,7 +205,9 @@ function txAmount(x,k){
     if(d>0&&S.tx.some(y=>y!==x&&live(y)&&y.tipo==='assinatura_anual'&&y.fatura<=S.settings.base&&y.fatura>x.fatura&&key(y.desc)===key(x.desc)))return 0;
     return x.valor;
   }
-  if(!cur(x))return 0;
+  if(!cur(x)){
+    return closedCardTxValAt(x,ym);
+  }
   if(k===0)return x.valor;
   switch(x.tipo){
     case 'parcelada':return x.tot&&k<=x.tot-x.cur?x.valor:0;
@@ -723,7 +763,7 @@ function buildItemMatrix(RRows){
     // B. Cartão (Fixas, Assinaturas, Parceladas)
     S.tx.filter(x=>live(x)&&x.quem===q&&x.tipo!=='variavel').forEach(x=>{
       const vals=Ms.map(ym=>txValAt(x,ym));
-      if(sumArr(vals)>0){
+      if(vals.some(v=>v!==0)){
         const endParc=x.tipo==='parcelada'&&x.tot?lab(addM(x.fatura,x.tot-x.cur)):'';
         const orig=x.tipo==='parcelada'?`Cartão · Parc. ${x.cur}/${x.tot}${endParc?` (até ${endParc})`:''}`:
           x.tipo==='fixa'?`Cartão · Fixa${x.fim?` (até ${lab(x.fim)})`:''}`:
@@ -762,7 +802,7 @@ function buildItemMatrix(RRows){
     S.tx.filter(x=>live(x)&&x.quem===q&&x.tipo==='variavel').sort((a,b)=>b.valor-a.valor).forEach(x=>{
       const vals=Ms.map(ym=>txValAt(x,ym));
       const t=sumArr(vals);
-      if(t>0){
+      if(vals.some(v=>v!==0)){
         vals.forEach((v,idx)=>varTotByQ[q][idx]+=v);
         varSub[q].push({nome:x.desc,cat:x.cat||'Variável',orig:`Cartão · Variável (${lab(x.fatura)})`,vals,tot:t});
       }
@@ -969,10 +1009,16 @@ function drawGeral(){
 function monthItems(ym,withPlans=S.settings.includePlans){
   const base=S.settings.base,items=[];
   if(ym<=base){
-    S.tx.filter(x=>x.fatura===ym&&live(x)).forEach(x=>items.push({desc:x.desc,quem:x.quem,tipo:x.tipo,cat:x.cat,valor:x.valor,sub:x.tot?x.cur+'/'+x.tot:''}));
+    S.tx.filter(x=>x.fatura===ym&&live(x)).forEach(x=>items.push({desc:x.desc,quem:x.quem,tipo:x.tipo,cat:x.cat,valor:x.valor,sub:x.tot?x.cur+'/'+x.tot:'',cardId:x.cardId||''}));
+    if(ym===base){
+      S.tx.filter(x=>x.fatura<ym&&live(x)).forEach(x=>{
+        const a=closedCardTxValAt(x,ym);
+        if(a){const d=diffM(x.fatura,ym);items.push({desc:x.desc,quem:x.quem,tipo:x.tipo,cat:x.cat,valor:a,sub:x.tot?(x.cur+d)+'/'+x.tot:'',cardId:x.cardId||''})}
+      });
+    }
   }else{
     const k=diffM(base,ym);
-    S.tx.forEach(x=>{const a=txAmount(x,k);if(a)items.push({desc:x.desc,quem:x.quem,tipo:x.tipo,cat:x.cat,valor:a,sub:x.tot?(x.cur+k)+'/'+x.tot:''})});
+    S.tx.forEach(x=>{const a=txAmount(x,k);if(a){const d=diffM(x.fatura,ym);items.push({desc:x.desc,quem:x.quem,tipo:x.tipo,cat:x.cat,valor:a,sub:x.tot?(x.cur+d)+'/'+x.tot:'',cardId:x.cardId||''})}});
     if(S.settings.includeVar){
       (S.settings.varItems||[]).filter(v=>vItemActive(v,ym)).forEach(v=>{
         items.push({desc:`📌 ${v.nome} (estimativa)`,quem:v.quem,tipo:'variavel',cat:v.cat||'Estimativa',valor:v.valor,sub:'estimado'});
@@ -1066,7 +1112,7 @@ function rMes(){
     totC=lv.totC;totP=lv.totP;
   }
   const offAmt=o=>frozen?(+o.valor||0):offV(o,ym);
-  const items=rawItems.map(i=>({...i,valor:i.valor*weight(i.quem)})).filter(i=>i.valor>0).sort((a,b)=>b.valor-a.valor);
+  const items=rawItems.map(i=>({...i,valor:i.valor*weight(i.quem)})).filter(i=>i.valor!==0).sort((a,b)=>b.valor-a.valor);
   const off=offAll.filter(o=>weight(o.quem)>0).sort((a,b)=>(a.kind==='receita'?0:1)-(b.kind==='receita'?0:1)||(a.venc||99)-(b.venc||99));
   const offDesp=off.filter(o=>o.kind!=='receita'),nPaid=offDesp.filter(o=>isPaid(ym,o.id)).length;
   const renda=off.filter(o=>o.kind==='receita').reduce((a,o)=>a+offAmt(o)*weight(o.quem),0);
@@ -1795,7 +1841,16 @@ function rCartao(){
 
 function opts(obj,sel){return Object.entries(obj).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v}</option>`).join('')}
 function quemOpts(sel){return PEOPLE.map(p=>`<option ${p===sel?'selected':''}>${p}</option>`).join('')}
-const cardBadge=x=>(x.portador||x.cartao)?`<small class="note" style="margin-left:6px">(${esc([x.portador,x.cartao&&'final '+x.cartao].filter(Boolean).join(' · '))})</small>`:'';
+const cardBadge=x=>{
+  const parts=[];
+  if(x.cardId){
+    const c=getCard(x.cardId);
+    parts.push(c?`${c.final||c.id}${c.status==='encerrado'?' encerrado':''}`:`cartão ${x.cardId}`);
+  }
+  if(x.portador)parts.push(x.portador);
+  if(x.cartao&&(!x.cardId||!String(x.cartao).includes(x.cardId)))parts.push('final '+x.cartao);
+  return parts.length?`<small class="note" style="margin-left:6px">(${esc(parts.join(' · '))})</small>`:'';
+};
 function batchBar(rows,isImp=false){
   const sel=rows.filter(x=>SEL.has(x.id));
   if(!sel.length)return '';
@@ -1814,8 +1869,10 @@ function batchBar(rows,isImp=false){
 function rLanc(){
   const fats=[...new Set(S.tx.map(x=>x.fatura))].sort().reverse(),fsel=F.fat||S.settings.base;
   const cats=[...new Set(S.tx.map(x=>x.cat))].sort();
-  const rows=S.tx.filter(x=>(fsel==='all'||x.fatura===fsel)&&(!F.rev||x.rev)&&(!F.quem||x.quem===F.quem)&&(!F.tipo||x.tipo===F.tipo)&&(!F.txt||x.desc.toLowerCase().includes(F.txt.toLowerCase()))).sort((a,b)=>b.data.localeCompare(a.data)||a.id-b.id);
+  const cardIds=[...new Set([...(S.cards||[]).map(c=>c.id),...S.tx.map(x=>x.cardId).filter(Boolean)])];
+  const rows=S.tx.filter(x=>(fsel==='all'||x.fatura===fsel)&&(!F.card||x.cardId===F.card)&&(!F.rev||x.rev)&&(!F.quem||x.quem===F.quem)&&(!F.tipo||x.tipo===F.tipo)&&(!F.txt||x.desc.toLowerCase().includes(F.txt.toLowerCase()))).sort((a,b)=>b.data.localeCompare(a.data)||a.id-b.id);
   const tot=rows.filter(x=>x.ativo&&x.tipo!=='ignorar').reduce((a,x)=>a+x.valor,0);
+  const pendN=rows.filter(x=>x.ativo&&x.tipo!=='ignorar'&&x.rev).length;
   const byQuem={Cristian:0,Pedro:0,Conjunto:0};rows.filter(x=>x.ativo&&x.tipo!=='ignorar').forEach(x=>byQuem[x.quem]=(byQuem[x.quem]||0)+x.valor);
   const allChecked=rows.length>0&&rows.every(x=>SEL.has(x.id));
   return `<div class="panel"><h2>Lançamentos da fatura</h2>
@@ -1823,10 +1880,11 @@ function rLanc(){
     <input id="ftxt" placeholder="Buscar descrição" value="${esc(F.txt)}">
     <select id="fquem"><option value="">Todos</option>${quemOpts(F.quem)}</select>
     <select id="ffat"><option value="all" ${fsel==='all'?'selected':''}>Todas as faturas</option>${fats.map(f=>`<option value="${f}" ${f===fsel?'selected':''}>${lab(f)}</option>`).join('')}</select>
+    ${cardIds.length?`<select id="fcard"><option value="">Todos os cartões</option>${cardIds.map(cid=>`<option value="${esc(cid)}" ${F.card===cid?'selected':''}>${esc(cardLabel(cid))}</option>`).join('')}</select>`:''}
     <label><input type="checkbox" id="frev" ${F.rev?'checked':''}> só pendentes</label>
     <select id="ftipo"><option value="">Todos os tipos</option>${opts(TIPOS,F.tipo)}</select>
     <button class="b" data-act="add-tx">+ Lançamento</button>
-    <span class="note">${rows.length} itens · total ${brl(tot)} · <b>Indiv. Cristian:</b> ${brl(byQuem.Cristian)} · <b>Indiv. Pedro:</b> ${brl(byQuem.Pedro)} · <b>Conjunto (50/50):</b> ${brl(byQuem.Conjunto)}</span>
+    <span class="note">${rows.length} itens · total ${brl(tot)}${pendN?` (<b>${pendN} pendentes de validação</b>)`:''} · <b>Indiv. Cristian:</b> ${brl(byQuem.Cristian)} · <b>Indiv. Pedro:</b> ${brl(byQuem.Pedro)} · <b>Conjunto (50/50):</b> ${brl(byQuem.Conjunto)}</span>
   </div>
   <datalist id="cats">${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</datalist>
   ${batchBar(rows,false)}
@@ -2466,10 +2524,14 @@ function bind(m){
   m.querySelectorAll('[data-si]').forEach(el=>el.addEventListener('change',()=>{S.settings.saldoIni[el.dataset.si]=+el.value;saveRender()}));
   m.querySelectorAll('[data-act]').forEach(el=>el.addEventListener('click',()=>act(el)));
   const bindF=(id,k,ev)=>{const e=m.querySelector(id);if(e)e.addEventListener(ev,()=>{F[k]=e.value;render()})};
-  bindF('#ftxt','txt','input');bindF('#fquem','quem','change');bindF('#ftipo','tipo','change');bindF('#ffat','fat','change');bindF('#fhf','hf','change');bindF('#fom','om','change');bindF('#fmm','mm','change');bindF('#frtxt','rtxt','input');
+  bindF('#ftxt','txt','input');bindF('#fquem','quem','change');bindF('#ftipo','tipo','change');bindF('#ffat','fat','change');bindF('#fcard','card','change');bindF('#fhf','hf','change');bindF('#fom','om','change');bindF('#fmm','mm','change');bindF('#frtxt','rtxt','input');
   const fr=m.querySelector('#frev');if(fr)fr.addEventListener('change',()=>{F.rev=fr.checked;render()});
   const ifat=m.querySelector('#imfat');if(ifat)ifat.addEventListener('change',()=>{IMP.fatura=ifat.value;markDups(IMP);render()});
-  const iof=m.querySelector('#imof');if(iof)iof.addEventListener('change',()=>{IMP.oficial=iof.value});
+  const iof=m.querySelector('#imof');if(iof)iof.addEventListener('change',()=>{IMP.oficial=iof.value===''?'':+iof.value;render()});
+  const icn=m.querySelector('#imcard-nome');if(icn)icn.addEventListener('change',()=>{IMP.cardNome=icn.value.trim();render()});
+  const icf=m.querySelector('#imcard-final');if(icf)icf.addEventListener('change',()=>{IMP.cardFinal=icf.value.replace(/\D/g,'').slice(-4)||icf.value.trim();IMP.cardId=IMP.cardFinal||IMP.cardNome||'principal';markDups(IMP);render()});
+  const icc=m.querySelector('#imcard-closed');if(icc)icc.addEventListener('change',()=>{IMP.cardStatus=icc.checked?'encerrado':'ativo';if(icc.checked)IMP.onlyParc=true;render()});
+  const ico=m.querySelector('#imcard-onlyparc');if(ico)ico.addEventListener('change',()=>{IMP.onlyParc=ico.checked;render()});
   const ix=m.querySelector('#impx');if(ix)ix.addEventListener('change',()=>parseFatura(ix.files[0]));
   const dz=m.querySelector('#dropzone');
   if(dz){
@@ -2622,6 +2684,25 @@ function act(el){
   else if(a==='imp-merge'){if(!confirmImport('merge'))return}
   else if(a==='imp-replace'){if(!confirmImport('replace'))return}
   else if(a==='imp-cancel'){IMP=null}
+  else if(a==='imp-include-skip'){
+    if(!IMP)return;
+    const si=+el.dataset.si,sk=IMP.skipped?.[si];
+    if(!sk||!sk.tx)return;
+    IMP.tx.push(sk.tx);
+    IMP.skipped.splice(si,1);
+    markDups(IMP);render();return;
+  }
+  else if(a==='tog-card-status'){
+    const cid=el.dataset.cid,c=getCard(cid);
+    if(!c)return;
+    c.status=c.status==='encerrado'?'ativo':'encerrado';
+    logAudit('Status do cartão',`${c.nome} (${c.final}) marcado como ${c.status}`);
+  }
+  else if(a==='del-card'){
+    const cid=el.dataset.cid,c=getCard(cid);
+    if(!c||!confirm(`Remover o cartão "${c.nome}" da lista de cartões? (Os lançamentos já importados não serão apagados.)`))return;
+    S.cards=(S.cards||[]).filter(x=>x.id!==cid);
+  }
   else if(a==='ok-tx'){const o=S.tx.find(x=>x.id===id);o.rev=false;SEL.delete(id);remember(o);logAudit('Lançamento validado',`${o.desc} (${brl(o.valor)} · ${o.quem} · ${o.cat})`)}
   else if(a==='ok-all'){const pends=S.tx.filter(x=>x.rev);pends.forEach(x=>{x.rev=false;SEL.delete(x.id);remember(x)});logAudit('Validação em massa',`Confirmou ${pends.length} lançamento(s) pendente(s)`)}
   else if(a==='add-snap'){const m=prompt('Descrição do ponto de restauração:','Ponto manual');if(!m)return;saveSnap(m);render();return}
@@ -2663,9 +2744,24 @@ function exportXlsx(){
 const TPMAP={variavel:'variavel','compra parcelada':'parcelada','assinatura mensal':'assinatura_mensal','assinatura anual':'assinatura_anual','despesa mensal':'fixa','despesa fixa':'fixa'};
 const ym2=(y,m)=>y+'-'+String(m).padStart(2,'0');
 const MESES={janeiro:1,fevereiro:2,'março':3,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
-const pDate=d=>{if(d instanceof Date)return new Date(d.getTime()+43200000).toISOString().slice(0,10);const m=typeof d==='string'&&d.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:null};
-const pVal=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()?parseFloat(v.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.')):NaN;
+const pDate=(d,fallbackYear)=>{
+  if(d instanceof Date)return new Date(d.getTime()+43200000).toISOString().slice(0,10);
+  const s=String(d??'').trim();
+  if(!s)return null;
+  let m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return `${m[3]}-${m[2]}-${m[1]}`;
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/^(\d{2})\/(\d{2})$/);if(m&&fallbackYear)return `${fallbackYear}-${m[2]}-${m[1]}`;
+  return null;
+};
+const pVal=v=>typeof v==='number'?v:pBankMoney(v);
 const capital=s=>{s=String(s||'').trim().toLowerCase();return s?s[0].toUpperCase()+s.slice(1):'Sem categoria'};
+const isInvoicePaymentLine=(desc,val)=>{
+  const d=norm(desc);
+  if(/^pagamento\s+(efetuado|recebido|com\s+saldo|de\s+fatura|da\s+fatura|fatura|boleto|em\s+conta|debito\s+autom)/.test(d))return true;
+  if(/pagamento\s+(?:de\s+|da\s+)?fatura/.test(d))return true;
+  if(typeof val==='number'&&val<0&&/^pagamento\b/.test(d))return true;
+  return false;
+};
 
 function learn(d,list){
   const c={},ex={};
@@ -2686,87 +2782,138 @@ function remember(o,changedField){
 }
 
 const txSig=x=>`${x.data}|${norm(x.desc)}|${(+x.valor).toFixed(2)}|${x.cur||0}/${x.tot||0}`;
+const sameCardScope=(x,cardId)=>!cardId||!x.cardId||x.cardId===cardId;
 function markDups(imp){
   if(!imp)return;
   const counts={};
-  S.tx.filter(x=>x.fatura===imp.fatura).forEach(x=>{const s=txSig(x);counts[s]=(counts[s]||0)+1});
+  S.tx.filter(x=>x.fatura===imp.fatura&&sameCardScope(x,imp.cardId)).forEach(x=>{const s=txSig(x);counts[s]=(counts[s]||0)+1});
   imp.tx.forEach(x=>{
     const s=txSig(x);
     if(counts[s]>0){counts[s]--;x.dup=true}else{x.dup=false}
   });
 }
 
+function parseFaturaBuffer(buf,fileName='fatura.xlsx'){
+  const wb=XLSX.read(buf,{cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const hi=rows.findIndex(r=>r.some(c=>/^lancamento|descricao|estabelecimento$/.test(norm(c)))&&r.some(c=>/^valor(\s*\(|$)/.test(norm(c))));
+  if(hi<0)return {error:'Não encontrei o cabeçalho (Lançamento / Valor).'};
+  const col={};rows[hi].forEach((c,i)=>{if(c!=null){const k=norm(c);col[k]=i;if(/^valor\s*\(/.test(k)&&col.valor==null)col.valor=i}});
+  const get=(r,n)=>col[n]==null?null:r[col[n]];
+  let fatura=null,oficial='',cardNome='',cardFinal='',isAberta=false;
+  rows.slice(0,hi).forEach((r,ri)=>r.forEach((c,ci)=>{
+    if(typeof c!=='string')return;
+    const m=c.match(/(Fechada|Aberta)\s*-\s*([\p{L}]+)\/(\d{4})/iu);
+    if(m){fatura=ym2(m[3],MESES[norm(m[2])]||1);isAberta=/aberta/i.test(m[1])}
+    if(/^valor(\s*\(|$)/.test(norm(c))){
+      const t=rows[ri+1]&&rows[ri+1][ci];
+      const nv=pVal(t);
+      if(!isNaN(nv))oficial=+nv.toFixed(2);
+    }
+    if(norm(c)==='cartao'){
+      const t=String((rows[ri+1]&&rows[ri+1][ci])||'').trim();
+      if(t){
+        const mf=t.match(/final\s*[_:\-\s]*(\d{4})/i);
+        if(mf)cardFinal=mf[1];
+        cardNome=t.replace(/\s*[-–]\s*final\s*[_:\-\s]*\d{4}/i,'').trim();
+      }
+    }
+  }));
+  if(!cardFinal){
+    const mfn=String(fileName||'').match(/final[_:\-\s]*(\d{4})/i);
+    if(mfn)cardFinal=mfn[1];
+  }
+  const cardId=cardFinal||norm(cardNome).replace(/[^a-z0-9]/g,'').slice(0,16)||'principal';
+  const existingCard=getCard(cardId);
+  const fallbackYear=fatura?fatura.slice(0,4):S.settings.base.slice(0,4);
+  const tx=[],skipped=[];
+  rows.slice(hi+1).forEach((r,idx)=>{
+    const hasAny=r.some(c=>c!==null&&String(c).trim()!=='');
+    if(!hasAny)return;
+    const rawData=get(r,'data'),desc=get(r,'lancamento')??get(r,'descricao')??get(r,'estabelecimento'),rawV=get(r,'valor');
+    const data=pDate(rawData,fallbackYear),v=pVal(rawV);
+    const cleanDesc=desc?String(desc).replace(/\s+/g,' ').trim():'';
+    if(!data||isNaN(v)||!cleanDesc){
+      const txtAll=r.filter(c=>c!==null&&String(c).trim()!=='').map(c=>String(c).trim()).join(' · ');
+      if(txtAll&&!/^subtotal$/i.test(txtAll)&&!/^importante saber/i.test(txtAll)&&txtAll.length<160){
+        skipped.push({rowNum:hi+2+idx,data:data||'',desc:cleanDesc||txtAll.slice(0,80),valor:isNaN(v)?null:+v.toFixed(2),reason:!data?'Sem data':isNaN(v)?'Sem valor':'Sem descrição',tx:null});
+      }
+      return;
+    }
+    const nomeRaw=String(get(r,'quem')??get(r,'responsavel')??get(r,'nome')??get(r,'portador')??get(r,'titular')??get(r,'nome no cartao')??'').trim();
+    const cartaoRaw=String(get(r,'numero do cartao')??get(r,'final do cartao')??get(r,'cartao')??'').trim();
+    const tipoRaw=norm(get(r,'tipo de despesa')),parc=get(r,'parcelamento');
+    let fTipo=TPMAP[tipoRaw]||null,fFim=null;
+    const mf=tipoRaw.match(/fixa ate (\w+) de (\d{4})/);if(mf){fTipo='fixa';fFim=ym2(mf[2],MESES[mf[1]]||1)}
+    const vC=pVal(get(r,'cristian')),vP=pVal(get(r,'pedro')),vCj=pVal(get(r,'conjunto'));
+    let pessoa=/pedro/i.test(nomeRaw)?'Pedro':/cristian/i.test(nomeRaw)?'Cristian':/conjunto/i.test(nomeRaw)?'Conjunto':null;
+    if(!pessoa){
+      if(!isNaN(vC)&&vC>0&&(isNaN(vP)||vP===0))pessoa='Cristian';
+      else if(!isNaN(vP)&&vP>0&&(isNaN(vC)||vC===0))pessoa='Pedro';
+      else if((!isNaN(vCj)&&vCj>0)||(!isNaN(vC)&&vC>0&&!isNaN(vP)&&vP>0))pessoa='Conjunto';
+    }
+    const fCat=get(r,'categoria')?capital(get(r,'categoria')):null;
+    const mp=(parc&&String(parc).match(/(\d+)\s*(?:de|\/)\s*(\d+)/i))||cleanDesc.match(/\b(\d{1,2})\s*(?:de|\/)\s*(\d{1,2})\s*$/i);
+    const curP=mp?+mp[1]:null,totP=mp?+mp[2]:null;
+    const validParc=curP&&totP&&curP>=1&&totP>=2&&curP<=totP;
+    const ru=S.rules[key(cleanDesc)]||null;
+    let quem=pessoa||ru?.quem||'Conjunto';
+    let t=fTipo||ru?.tipo||'variavel';
+    if(validParc)t='parcelada';else if(t==='parcelada')t='variavel';
+    let cat=fCat||ru?.cat||'Sem categoria';
+    if(/quintoandar/i.test(cleanDesc)){
+      quem='Pedro';
+      cat=fCat||'Moradia';
+      if(!fTipo&&!validParc)t='fixa';
+    }
+    const x={id:0,data,desc:cleanDesc,cur:validParc?curP:null,tot:validParc?totP:null,valor:+v.toFixed(2),
+      quem,cat,fim:fFim||(ru&&!fTipo?ru.fim:null)||null,
+      portador:nomeRaw,cartao:cartaoRaw,cardId,cardNome:cardNome||existingCard?.nome||'',ativo:true,rev:true,sug:!!ru||!!pessoa,tipo:t};
+    if(isInvoicePaymentLine(cleanDesc,v)){
+      skipped.push({rowNum:hi+2+idx,data,desc:cleanDesc,valor:+v.toFixed(2),reason:'Pagamento de fatura anterior',tx:x});
+      return;
+    }
+    tx.push(x);
+  });
+  if(!fatura){const mx=tx.map(x=>x.data).sort().pop();fatura=mx?mx.slice(0,7):S.settings.base}
+  const allParc=tx.length>0&&tx.every(x=>x.tipo==='parcelada');
+  const cardStatus=existingCard?.status||(isAberta&&allParc?'encerrado':'ativo');
+  return {tx,skipped,fatura,oficial,name:fileName,cardId,cardFinal,cardNome:cardNome||existingCard?.nome||(cardFinal?`Cartão final ${cardFinal}`:'Cartão Principal'),cardStatus,onlyParc:cardStatus==='encerrado',isAberta};
+}
 function parseFatura(file){
   if(!file)return;
   file.arrayBuffer().then(buf=>{
-    const wb=XLSX.read(buf,{cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]];
-    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
-    const hi=rows.findIndex(r=>r.some(c=>norm(c)==='lancamento')&&r.some(c=>norm(c)==='valor'));
-    if(hi<0)return alert('Não encontrei o cabeçalho (Lançamento / Valor).');
-    const col={};rows[hi].forEach((c,i)=>{if(c!=null)col[norm(c)]=i});
-    const get=(r,n)=>col[n]==null?null:r[col[n]];
-    let fatura=null,oficial='';
-    rows.slice(0,hi).forEach((r,ri)=>r.forEach((c,ci)=>{
-      const m=typeof c==='string'&&c.match(/(?:Fechada|Aberta)\s*-\s*([\p{L}]+)\/(\d{4})/iu);if(m)fatura=ym2(m[2],MESES[norm(m[1])]||1);
-      if(typeof c==='string'&&/^valor \(/.test(norm(c))){const t=rows[ri+1]&&rows[ri+1][ci];if(typeof t==='number')oficial=t}
-    }));
-    const tx=[];
-    rows.slice(hi+1).forEach(r=>{
-      const data=pDate(get(r,'data')),desc=get(r,'lancamento'),v=pVal(get(r,'valor'));
-      if(!data||isNaN(v)||!desc||/pagamento/i.test(desc))return;
-      const nomeRaw=String(get(r,'quem')??get(r,'responsavel')??get(r,'nome')??get(r,'portador')??get(r,'titular')??get(r,'nome no cartao')??'').trim();
-      const cartaoRaw=String(get(r,'numero do cartao')??get(r,'final do cartao')??get(r,'cartao')??'').trim();
-      const tipoRaw=norm(get(r,'tipo de despesa')),parc=get(r,'parcelamento');
-      let fTipo=TPMAP[tipoRaw]||null,fFim=null;
-      const mf=tipoRaw.match(/fixa ate (\w+) de (\d{4})/);if(mf){fTipo='fixa';fFim=ym2(mf[2],MESES[mf[1]]||1)}
-      const vC=pVal(get(r,'cristian')),vP=pVal(get(r,'pedro')),vCj=pVal(get(r,'conjunto'));
-      let pessoa=/pedro/i.test(nomeRaw)?'Pedro':/cristian/i.test(nomeRaw)?'Cristian':/conjunto/i.test(nomeRaw)?'Conjunto':null;
-      if(!pessoa){
-        if(!isNaN(vC)&&vC>0&&(isNaN(vP)||vP===0))pessoa='Cristian';
-        else if(!isNaN(vP)&&vP>0&&(isNaN(vC)||vC===0))pessoa='Pedro';
-        else if((!isNaN(vCj)&&vCj>0)||(!isNaN(vC)&&vC>0&&!isNaN(vP)&&vP>0))pessoa='Conjunto';
-      }
-      const fCat=get(r,'categoria')?capital(get(r,'categoria')):null;
-      const mp=parc&&String(parc).match(/(\d+)\s*de\s*(\d+)/);
-      const ru=S.rules[key(desc)]||null;
-      let quem=pessoa||ru?.quem||'Cristunto';
-      if(quem==='Cristunto')quem='Conjunto';
-      let t=fTipo||ru?.tipo||'variavel';
-      if(mp)t='parcelada';else if(t==='parcelada')t='variavel';
-      let cat=fCat||ru?.cat||'Sem categoria';
-      if(/quintoandar/i.test(desc)){
-        quem='Pedro';
-        cat=fCat||'Moradia';
-        if(!fTipo&&!mp)t='fixa';
-      }
-      const x={id:0,data,desc:String(desc).replace(/\s+/g,' ').trim(),cur:mp?+mp[1]:null,tot:mp?+mp[2]:null,valor:+v.toFixed(2),
-        quem,cat,fim:fFim||(ru&&!fTipo?ru.fim:null)||null,
-        portador:nomeRaw,cartao:cartaoRaw,ativo:true,rev:true,sug:!!ru||!!pessoa,tipo:t};
-      tx.push(x);
-    });
-    if(!fatura){const mx=tx.map(x=>x.data).sort().pop();fatura=mx?mx.slice(0,7):S.settings.base}
-    IMP={tx,fatura,oficial,name:file.name};markDups(IMP);tab='imp';render();
+    const res=parseFaturaBuffer(buf,file.name);
+    if(res.error)return alert(res.error);
+    IMP=res;markDups(IMP);tab='imp';render();
   });
 }
 function confirmImport(mode='merge'){
-  const fat=IMP.fatura,ex=S.tx.filter(x=>x.fatura===fat);
+  const fat=IMP.fatura,cid=IMP.cardId||'principal';
   if(!fat)return alert('Informe o mês da fatura.');
-  if(mode==='replace'&&ex.length&&!confirm(`Já existem ${ex.length} lançamentos da fatura ${fat} (${ex.filter(x=>!x.rev).length} validados). Substituir a fatura inteira por esta importação?`))return false;
-  saveSnap(`Antes de importar fatura ${lab(fat)} (${mode==='replace'?'substituir':'mesclar'})`);
+  const listToImport=IMP.onlyParc?IMP.tx.filter(x=>x.tipo==='parcelada'):IMP.tx;
+  if(!listToImport.length)return alert('Nenhum lançamento selecionado para importar.');
+  const ex=S.tx.filter(x=>x.fatura===fat&&sameCardScope(x,cid));
+  if(mode==='replace'&&ex.length&&!confirm(`Já existem ${ex.length} lançamentos do cartão ${IMP.cardFinal||IMP.cardNome} em ${lab(fat)} (${ex.filter(x=>!x.rev).length} validados). Substituir apenas os itens deste cartão neste mês?`))return false;
+  saveSnap(`Antes de importar fatura ${lab(fat)} · ${IMP.cardFinal||IMP.cardNome} (${mode==='replace'?'substituir':'mesclar'})`);
+  upsertCard({id:cid,nome:IMP.cardNome,final:IMP.cardFinal||cid,status:IMP.cardStatus||'ativo'});
   if(mode==='replace'){
-    S.tx=S.tx.filter(x=>x.fatura!==fat);
-    IMP.tx.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat});
-    S.tx.push(...IMP.tx);
+    S.tx=S.tx.filter(x=>!(x.fatura===fat&&sameCardScope(x,cid)));
+    listToImport.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat;x.cardId=cid;x.cardNome=IMP.cardNome});
+    S.tx.push(...listToImport);
   }else{
-    const novos=IMP.tx.filter(x=>!x.dup);
-    novos.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat});
+    const novos=listToImport.filter(x=>!x.dup);
+    novos.forEach((x,i)=>{delete x.dup;x.id=Date.now()+i;x.fatura=fat;x.cardId=cid;x.cardNome=IMP.cardNome});
     S.tx.push(...novos);
   }
   const allFat=S.tx.filter(x=>x.fatura===fat&&x.tipo!=='ignorar');
   const soma=+allFat.reduce((a,x)=>a+x.valor,0).toFixed(2);
-  S.meta.lastImport={at:new Date().toISOString(),fatura:fat,file:IMP.name,n:IMP.tx.length,total:soma};
-  if(fat>=S.settings.base){S.settings.base=fat;S.settings.faturaOficial=+IMP.oficial||soma}
-  logAudit('Importação de fatura',`Fatura ${lab(fat)} (${mode==='replace'?'substituída':'mesclada'} · ${IMP.tx.length} itens · ${brl(soma)})`);
+  S.meta.lastImport={at:new Date().toISOString(),fatura:fat,file:IMP.name,cardId:cid,n:listToImport.length,total:soma};
+  if(fat>=S.settings.base){
+    S.settings.base=fat;
+    if(IMP.cardStatus!=='encerrado')S.settings.faturaOficial=+IMP.oficial||soma;
+  }
+  logAudit('Importação de fatura',`Fatura ${lab(fat)} · ${IMP.cardNome} (${IMP.cardFinal||cid}${IMP.cardStatus==='encerrado'?' · encerrado':''}) · ${listToImport.length} itens · ${brl(listToImport.reduce((a,x)=>a+x.valor,0))}`);
   IMP=null;return true;
 }
 
@@ -2950,23 +3097,64 @@ function rImp(){
   const defQuem=bankDefQuem||(currentUser==='Pedro'?'Pedro':'Cristian');
   let pre='';
   if(IMP){
-    const soma=IMP.tx.filter(x=>x.tipo!=='ignorar').reduce((a,x)=>a+x.valor,0),ex=S.tx.filter(x=>x.fatura===IMP.fatura);
-    const novos=IMP.tx.filter(x=>!x.dup),dups=IMP.tx.filter(x=>x.dup),valEx=ex.filter(x=>!x.rev).length;
-    pre=`<div class="panel"><h2>Pré-visualização: ${esc(IMP.name)}</h2>
-    <div class="grid2" style="grid-template-columns:260px 160px">
-      <label>Mês da fatura</label><input type="month" id="imfat" value="${IMP.fatura}">
-      <label>Total oficial da fatura (opcional)</label><input type="number" step="0.01" id="imof" value="${IMP.oficial}">
+    const effList=IMP.onlyParc?IMP.tx.filter(x=>x.tipo==='parcelada'):IMP.tx;
+    const soma=+effList.filter(x=>x.tipo!=='ignorar').reduce((a,x)=>a+x.valor,0).toFixed(2);
+    const hasOf=IMP.oficial!==''&&IMP.oficial!=null&&!isNaN(+IMP.oficial);
+    const diff=hasOf?+(+IMP.oficial-soma).toFixed(2):null;
+    const bateu=diff!==null&&Math.abs(diff)<0.01;
+    const ex=S.tx.filter(x=>x.fatura===IMP.fatura&&sameCardScope(x,IMP.cardId));
+    const exOutros=S.tx.filter(x=>x.fatura===IMP.fatura&&!sameCardScope(x,IMP.cardId));
+    const novos=effList.filter(x=>!x.dup),dups=effList.filter(x=>x.dup),valEx=ex.filter(x=>!x.rev).length;
+    const nParc=IMP.tx.filter(x=>x.tipo==='parcelada').length,nNeg=effList.filter(x=>x.valor<0).length;
+    const sk=IMP.skipped||[];
+    pre=`<div class="panel"><h2>Pré-visualização &amp; Conferência: ${esc(IMP.name)}</h2>
+    <div class="cards" style="margin-bottom:10px">
+      <div class="card"><small>Total oficial na planilha</small><b>${hasOf?brl(+IMP.oficial):'Não informado'}</b><small class="sub">${IMP.isAberta?'Fatura aberta (parcial)':'Fatura fechada'}</small></div>
+      <div class="card"><small>Soma lida (${effList.length} itens)</small><b>${brl(soma)}</b><small class="sub">${nParc} parcelado(s)${nNeg?` · ${nNeg} crédito(s)/estorno(s)`:''}</small></div>
+      <div class="card ${diff===null?'':bateu?'c-pos':'c-neg'}"><small>Conferência (Oficial − Lido)</small><b class="${diff===null?'':bateu?'pos':'neg'}">${diff===null?'–':bateu?'✓ R$ 0,00':brl(diff)}</b><small class="sub">${diff===null?'Informe o total oficial abaixo para conferir':bateu?'Fatura bateu no centavo!':'Verifique linhas ignoradas abaixo'}</small></div>
     </div>
-    <p>${IMP.tx.length} lançamentos na planilha · soma ${brl(soma)} · <b>${IMP.tx.filter(x=>x.sug).length}</b> identificados automaticamente (pelo nome na fatura ou histórico) · <b>${IMP.tx.filter(x=>!x.sug).length}</b> sem histórico.</p>
-    ${ex.length?`<div class="warn">A fatura <b>${lab(IMP.fatura)}</b> já possui <b>${ex.length}</b> itens no app (${valEx} já validados). Foram encontrados <b>${novos.length} novos lançamentos</b> e <b>${dups.length} já existentes</b>.</div>
+    <div class="grid2" style="grid-template-columns:220px 1fr 220px 1fr;gap:8px 12px;margin-bottom:10px">
+      <label>Mês da fatura</label><input type="month" id="imfat" value="${IMP.fatura}">
+      <label>Total oficial da fatura (R$)</label><input type="number" step="0.01" id="imof" value="${IMP.oficial}" placeholder="ex: 20994.42">
+      <label>Nome do cartão</label><input id="imcard-nome" value="${esc(IMP.cardNome||'')}" placeholder="ex: Personnalite Mastercard">
+      <label>Final do cartão</label><input id="imcard-final" value="${esc(IMP.cardFinal||'')}" placeholder="ex: 7283" style="width:110px">
+    </div>
+    <div class="bar" style="margin-bottom:8px">
+      <label class="note" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="imcard-closed" ${IMP.cardStatus==='encerrado'?'checked':''}> <b>Cartão encerrado</b> (não recebe novas despesas; projetar parcelas futuras automaticamente até acabar)</label>
+      ${IMP.cardStatus==='encerrado'?`<label class="note" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="imcard-onlyparc" ${IMP.onlyParc?'checked':''}> Importar apenas parcelas (${nParc}/${IMP.tx.length})</label>`:''}
+    </div>
+    ${exOutros.length?`<div class="note" style="margin-bottom:8px">✓ Já existem <b>${exOutros.length}</b> lançamentos de <b>outro(s) cartão(ões)</b> em ${lab(IMP.fatura)} — eles serão preservados intactos.</div>`:''}
+    ${sk.length?`<details class="acc" style="margin:8px 0"><summary><span>🧹 Linhas ignoradas da planilha (${sk.length}) — clique para conferir</span></summary><div class="acc-body"><div class="tw"><table><thead><tr><th class="l">Linha</th><th class="l">Data</th><th class="l">Descrição</th><th>Valor</th><th class="l">Motivo</th><th></th></tr></thead><tbody>
+      ${sk.map((s,si)=>`<tr><td class="l">${s.rowNum}</td><td class="l">${s.data?fmtDateBR(s.data):'–'}</td><td class="l">${esc(s.desc)}</td><td>${s.valor!=null?num(s.valor):'–'}</td><td class="l"><span class="note">${esc(s.reason)}</span></td><td>${s.tx?`<button class="b g" data-act="imp-include-skip" data-si="${si}" style="padding:2px 8px;font-size:11px">+ Incluir</button>`:''}</td></tr>`).join('')}
+    </tbody></table></div></div></details>`:''}
+    ${ex.length?`<div class="warn">O cartão <b>${esc(IMP.cardFinal||IMP.cardNome)}</b> em <b>${lab(IMP.fatura)}</b> já possui <b>${ex.length}</b> itens no app (${valEx} validados). Encontrados <b>${novos.length} novos</b> e <b>${dups.length} já existentes</b>.</div>
     <div class="bar">
-      <button class="b" data-act="imp-merge" ${!novos.length?'disabled':''}>Mesclar (+${novos.length} novos, manter existentes)</button>
-      <button class="b r" data-act="imp-replace">Substituir fatura inteira (${IMP.tx.length})</button>
+      <button class="b" data-act="imp-merge" ${!novos.length?'disabled':''}>Mesclar (+${novos.length} novos)</button>
+      <button class="b r" data-act="imp-replace">Substituir só este cartão em ${lab(IMP.fatura)} (${effList.length})</button>
       <button class="b g" data-act="imp-cancel">Cancelar</button>
-    </div>`:`<p class="note">Todos entram <b>pendentes de validação</b> para revisão manual antes de somarem nos cálculos.</p>
-    <div class="bar"><button class="b" data-act="imp-replace">Confirmar importação (${IMP.tx.length} itens)</button><button class="b g" data-act="imp-cancel">Cancelar</button></div>`}
+    </div>`:`<p class="note">Todos entram <b>pendentes de validação</b> (Passo 2 abaixo) antes de somarem nos cálculos gerais.</p>
+    <div class="bar"><button class="b" data-act="imp-replace">Confirmar importação (${effList.length} itens)</button><button class="b g" data-act="imp-cancel">Cancelar</button></div>`}
     </div>`;
   }
+  const cardsPanel=(S.cards&&S.cards.length)?`<div class="panel" style="margin-top:10px">
+    <h2>💳 Cartões cadastrados (${S.cards.length})</h2>
+    <div class="note" style="margin-bottom:8px">Cartões marcados como <b>Encerrado</b> continuam projetando automaticamente suas parcelas futuras mesmo quando a fatura base avança para os próximos meses.</div>
+    <div class="tw"><table><thead><tr><th class="l">Cartão</th><th class="l">Final</th><th class="l">Status</th><th>Parcelas ativas</th><th></th></tr></thead><tbody>
+      ${S.cards.map(c=>{
+        const parcAtivas=S.tx.filter(x=>live(x)&&x.cardId===c.id&&x.tipo==='parcelada'&&txAmount(x,0)!==0).length;
+        return `<tr>
+          <td class="l"><b>${esc(c.nome)}</b></td>
+          <td class="l"><code>${esc(c.final||c.id)}</code></td>
+          <td class="l">${c.status==='encerrado'?'<span class="due-badge due-soon">Encerrado (só parcelas)</span>':'<span class="due-badge due-ok">Ativo</span>'}</td>
+          <td>${parcAtivas}</td>
+          <td>
+            <button class="b g" data-act="tog-card-status" data-cid="${esc(c.id)}" style="padding:3px 9px;font-size:11.5px">${c.status==='encerrado'?'Reativar':'Marcar encerrado'}</button>
+            <button class="b r" data-act="del-card" data-cid="${esc(c.id)}" style="padding:3px 8px;font-size:11.5px" title="Remover cartão">×</button>
+          </td>
+        </tr>`;
+      }).join('')}
+    </tbody></table></div>
+  </div>`:'';
   let bankPre='';
   if(IMP_BANK){
     const rows=IMP_BANK.rows,sel=rows.filter(r=>r.importar&&!r.dup),dups=rows.filter(r=>r.dup),skips=rows.filter(r=>r.skipFat);
@@ -3030,6 +3218,7 @@ function rImp(){
   </div>
   ${pre}
   ${bankPre}
+  ${cardsPanel}
   <div class="sec-lbl">Passo 2 — Revisar &amp; Regras</div>
   <div class="panel"><h2>2. Revisar lançamentos pendentes (${rev.length})</h2>
   ${rev.length?`<div class="bar"><button class="b" data-act="ok-all">Confirmar todos (${rev.length} validados)</button><span class="note">Selecione vários itens para alterar Quem/Tipo/Categoria ou validar em lote.</span></div>`:'<div class="note">Nada pendente. Tudo validado.</div>'}
