@@ -237,6 +237,8 @@ const offV=(o,ym)=>o.valor*Math.pow(1+(o.reaj||0)/100,Math.floor(diffM(o.inicio,
 const offActive=(o,ym)=>o.inicio<=ym&&(!o.fim||ym<=o.fim)&&(o.freq!=='anual'||o.inicio.slice(5)===ym.slice(5));
 const isOffOnCard=o=>!!(o&&o.kind!=='receita'&&o.pagoPor==='Cartao');
 const offCounts=(o,ym)=>offActive(o,ym)&&!isOffOnCard(o);
+const offQuem=(o,ym)=>(o?.quemMes&&ym&&o.quemMes[ym])?o.quemMes[ym]:(o?.quem||'Conjunto');
+const hasQuemOverride=(o,ym)=>!!(o?.quemMes&&ym&&o.quemMes[ym]&&o.quemMes[ym]!==o.quem);
 const projActive=(p,ym)=>p&&p.ativo!==false&&(p.aporteMensal||0)>0&&(!p.inicio||ym>=p.inicio)&&(!p.mesAlvo||ym<=p.mesAlvo);
 
 const VENC_TIPOS={fixo:'Dia fixo','5_util':'5º dia útil',ultimo_dia:'Último dia',ultimo_util:'Último dia útil'};
@@ -300,7 +302,7 @@ function compute(n){
     if(incP)E.compras.forEach(c=>{const np=Math.max(1,c.np||1),d=diffM(c.mes,ym);if(d>=0&&d<np){const v=c.valor/np;g.parcelas+=v*weight(c.quem);byQ[c.quem]+=v;cardByQ[c.quem]+=v}});
     PEOPLE.forEach(q=>{const v=varAt(q,k);g.variaveis+=v*weight(q);byQ[q]+=v;cardByQ[q]+=v});
     let renda=0,fora=0;
-    S.off.forEach(o=>{if(!offCounts(o,ym))return;const raw=offV(o,ym),v=raw*weight(o.quem);if(o.kind==='receita')renda+=v;else{fora+=v;byQ[o.quem]+=raw;offByQ[o.quem]+=raw}});
+    S.off.forEach(o=>{if(!offCounts(o,ym))return;const oq=offQuem(o,ym),raw=offV(o,ym),v=raw*weight(oq);if(o.kind==='receita')renda+=v;else{fora+=v;byQ[oq]+=raw;offByQ[oq]+=raw}});
     if(incP){
       const inRes=!(E.reserva.meta&&res>=E.reserva.meta)?(E.reserva.aporte||0):0;
       res=res*(1+rr)+inRes;fora+=inRes*weight('Conjunto');byQ.Conjunto+=inRes;offByQ.Conjunto+=inRes;
@@ -516,7 +518,7 @@ function dueStatus(o,ym){
   return {effDay,diff,cls:'due-later',label:`Dia ${effDay} (em ${diff}d)`,urgent:false};
 }
 function dueAlertsPanel(ym,alwaysShow=false){
-  const list=S.off.filter(o=>o.kind!=='receita'&&offCounts(o,ym)&&weight(o.quem)>0);
+  const list=S.off.filter(o=>o.kind!=='receita'&&offCounts(o,ym)&&weight(offQuem(o,ym))>0);
   if(!list.length)return '';
   const unpaidWithVenc=list.filter(o=>!isPaid(ym,o.id)&&effectiveDay(o,ym)).map(o=>({o,st:dueStatus(o,ym),val:offV(o,ym)})).sort((a,b)=>(a.st.effDay)-(b.st.effDay));
   const urgent=unpaidWithVenc.filter(x=>x.st.urgent);
@@ -527,18 +529,18 @@ function dueAlertsPanel(ym,alwaysShow=false){
   const totUrg=urgent.reduce((a,x)=>a+x.val,0),totLater=later.reduce((a,x)=>a+x.val,0);
   const paidCount=list.filter(o=>isPaid(ym,o.id)).length;
   const panelCls=nOver?'due-panel has-over':(urgent.length?'due-panel':'due-panel all-ok');
-  const itemHtml=({o,st,val})=>`<div class="due-item ${st.over?'over':st.soon?'soon':''}">
+  const itemHtml=({o,st,val})=>{const oq=offQuem(o,ym),ov=hasQuemOverride(o,ym);return `<div class="due-item ${st.over?'over':st.soon?'soon':''}">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <span class="due-badge ${st.cls}">${st.label}</span>
       <b>${esc(o.nome)}</b>
-      <span class="tag t-${o.quem}">${o.quem}${o.quem==='Conjunto'?' (50/50)':''}</span>
+      <span class="tag t-${oq}">${oq}${oq==='Conjunto'?' (50/50)':ov?' (acordo)':''}</span>
       <small class="note">Venc. ${String(st.effDay).padStart(2,'0')}/${ym.slice(5)} · ${esc(o.cat||'Outros')}</small>
     </div>
     <div style="display:flex;align-items:center;gap:10px">
       <b>${brl(val)}</b>
       <button class="b g" data-act="quick-pay" data-id="${o.id}" data-ym="${ym}" style="padding:4px 10px;font-size:12px">✓ Marcar pago</button>
     </div>
-  </div>`;
+  </div>`};
   const curYm=todayYM(),dim=daysInMonth(ym);
   let weekBuckets=[];
   if(ym===curYm){
@@ -685,14 +687,15 @@ function calcAcerto(ym,payP,offDespAll,getVal){
     if(isOffOnCard(o))return;
     const val=+getVal(o)||0;
     if(!val)return;
-    const pPor=o.pagoPor||'Cristian';
+    const pPor=o.pagoPor||'Cristian',oq=offQuem(o,ym),ov=hasQuemOverride(o,ym);
+    const acNote=ov?' · acordo':'';
     if(pPor==='Cristian'){
-      if(o.quem==='Pedro'){offPedroDeve+=val;addItems.push({nome:o.nome,valor:val,total:val,tag:'100% Pedro'})}
-      else if(o.quem==='Conjunto'){offPedroDeve+=val*0.5;addItems.push({nome:o.nome,valor:val*0.5,total:val,tag:`50% de ${brl(val)}`})}
+      if(oq==='Pedro'){offPedroDeve+=val;addItems.push({nome:o.nome,valor:val,total:val,tag:`100% Pedro${acNote}`})}
+      else if(oq==='Conjunto'){offPedroDeve+=val*0.5;addItems.push({nome:o.nome,valor:val*0.5,total:val,tag:`50% de ${brl(val)}`})}
     }else if(pPor==='Pedro'){
-      if(o.quem==='Cristian'){offCristianAbate+=val;subItems.push({nome:o.nome,valor:val,total:val,tag:'100% Cristian pago p/ Pedro'})}
-      else if(o.quem==='Conjunto'){offCristianAbate+=val*0.5;subItems.push({nome:o.nome,valor:val*0.5,total:val,tag:`50% de ${brl(val)} pago p/ Pedro`})}
-      else if(o.quem==='Pedro'){offDiretoPedro+=val;diretoPedroItems.push({nome:o.nome,valor:val,total:val,tag:'Pago direto p/ Pedro'})}
+      if(oq==='Cristian'){offCristianAbate+=val;subItems.push({nome:o.nome,valor:val,total:val,tag:`100% Cristian pago p/ Pedro${acNote}`})}
+      else if(oq==='Conjunto'){offCristianAbate+=val*0.5;subItems.push({nome:o.nome,valor:val*0.5,total:val,tag:`50% de ${brl(val)} pago p/ Pedro`})}
+      else if(oq==='Pedro'){offDiretoPedro+=val;diretoPedroItems.push({nome:o.nome,valor:val,total:val,tag:`Pago direto p/ Pedro${acNote}`})}
     }
   });
   const cardPedro=+payP||0;
@@ -709,11 +712,11 @@ function monthLiveTotals(ym){
   const payC=sp.Cristian+sp.Conjunto*0.5,payP=sp.Pedro+sp.Conjunto*0.5;
   const offAll=S.off.filter(o=>offActive(o,ym)),offDespAll=offAll.filter(o=>o.kind!=='receita'),offDespCalc=offDespAll.filter(o=>!isOffOnCard(o)),offRecAll=offAll.filter(o=>o.kind==='receita');
   const recByQ={Cristian:0,Pedro:0,Conjunto:0};
-  offRecAll.forEach(o=>{recByQ[o.quem]=(recByQ[o.quem]||0)+offV(o,ym)});
+  offRecAll.forEach(o=>{const oq=offQuem(o,ym);recByQ[oq]=(recByQ[oq]||0)+offV(o,ym)});
   const recC=recByQ.Cristian+recByQ.Conjunto*0.5,recP=recByQ.Pedro+recByQ.Conjunto*0.5;
-  const offIndC=offDespCalc.filter(o=>o.quem==='Cristian').reduce((a,o)=>a+offV(o,ym),0);
-  const offIndP=offDespCalc.filter(o=>o.quem==='Pedro').reduce((a,o)=>a+offV(o,ym),0);
-  const offConj=offDespCalc.filter(o=>o.quem==='Conjunto').reduce((a,o)=>a+offV(o,ym),0);
+  const offIndC=offDespCalc.filter(o=>offQuem(o,ym)==='Cristian').reduce((a,o)=>a+offV(o,ym),0);
+  const offIndP=offDespCalc.filter(o=>offQuem(o,ym)==='Pedro').reduce((a,o)=>a+offV(o,ym),0);
+  const offConj=offDespCalc.filter(o=>offQuem(o,ym)==='Conjunto').reduce((a,o)=>a+offV(o,ym),0);
   const offsC=offIndC+offConj*0.5,offsP=offIndP+offConj*0.5;
   const totIndC=sp.Cristian+offIndC,totIndP=sp.Pedro+offIndP,totConj=sp.Conjunto+offConj,meioConj=totConj*0.5;
   const totC=payC+offsC,totP=payP+offsP;
@@ -742,7 +745,7 @@ function freezeMonth(ym){
     pix:pix?structuredClone(pix):null,
     items:{
       card:t.rawItems.map(i=>({desc:i.desc,quem:i.quem,tipo:i.tipo,cat:i.cat||'Outros',valor:+i.valor.toFixed(2),sub:i.sub||''})),
-      off:t.offAll.map(o=>({id:o.id,nome:o.nome,quem:o.quem,pagoPor:o.pagoPor||'Cristian',kind:o.kind,valor:+offV(o,ym).toFixed(2),venc:o.venc||null,cat:o.cat||'Outros',origem:o.origem||''}))
+      off:t.offAll.map(o=>({id:o.id,nome:o.nome,quem:offQuem(o,ym),pagoPor:o.pagoPor||'Cristian',kind:o.kind,valor:+offV(o,ym).toFixed(2),venc:o.venc||null,cat:o.cat||'Outros',origem:o.origem||''}))
     }
   };
   logAudit('Fechamento oficial',`Encerrou o mês ${lab(ym)} (DRE congelada · Pix ${brl(t.acerto.liquido)})`);
@@ -821,7 +824,7 @@ function series(){
     }
     const g={parcelas:0,fixas:0,assinaturas:0,variaveis:0},byQ={Cristian:0,Pedro:0,Conjunto:0},cardByQ={Cristian:0,Pedro:0,Conjunto:0},offByQ={Cristian:0,Pedro:0,Conjunto:0};
     S.tx.forEach(x=>{if(x.fatura===ym&&live(x)){g[GROUP[x.tipo]]+=x.valor*weight(x.quem);byQ[x.quem]+=x.valor;cardByQ[x.quem]+=x.valor}});
-    let renda=0,fora=0;S.off.forEach(o=>{if(!offCounts(o,ym))return;const raw=offV(o,ym),v=raw*weight(o.quem);if(o.kind==='receita')renda+=v;else{fora+=v;byQ[o.quem]+=raw;offByQ[o.quem]+=raw}});
+    let renda=0,fora=0;S.off.forEach(o=>{if(!offCounts(o,ym))return;const oq=offQuem(o,ym),raw=offV(o,ym),v=raw*weight(oq);if(o.kind==='receita')renda+=v;else{fora+=v;byQ[oq]+=raw;offByQ[oq]+=raw}});
     const comprometido=g.parcelas+g.fixas+g.assinaturas,cartao=comprometido+g.variaveis,total=cartao+fora;
     return {ym,k:-1,g,byQ,cardByQ,offByQ,renda,fora,comprometido,cartao,total,sobra:renda-total,saldo:null};
   });
@@ -856,10 +859,10 @@ function buildItemMatrix(RRows){
   const varSub={Cristian:[],Pedro:[],Conjunto:[]};
   const varTotByQ={Cristian:Ms.map(()=>0),Pedro:Ms.map(()=>0),Conjunto:Ms.map(()=>0)};
   PEOPLE.forEach(q=>{
-    // A. Fora do cartão
-    S.off.filter(o=>o.kind!=='receita'&&!isOffOnCard(o)&&o.quem===q).sort((a,b)=>b.valor-a.valor).forEach(o=>{
-      const vals=Ms.map(ym=>offCounts(o,ym)?offV(o,ym):0);
-      if(sumArr(vals)>0)groups[q].push({nome:o.nome,cat:o.cat||'Fora do cartão',orig:`Fora do cartão${o.freq==='anual'?' · Anual':''}`,vals,tot:sumArr(vals)});
+    // A. Fora do cartão (respeita rateio mensal de acordos via offQuem)
+    S.off.filter(o=>o.kind!=='receita'&&!isOffOnCard(o)).sort((a,b)=>b.valor-a.valor).forEach(o=>{
+      const vals=Ms.map(ym=>offCounts(o,ym)&&offQuem(o,ym)===q?offV(o,ym):0);
+      if(sumArr(vals)>0)groups[q].push({nome:o.nome,cat:o.cat||'Fora do cartão',orig:`Fora do cartão${o.freq==='anual'?' · Anual':''}${o.quem!==q?' · acordo':''}`,vals,tot:sumArr(vals)});
     });
     // B. Cartão (Fixas, Assinaturas, Parceladas)
     S.tx.filter(x=>live(x)&&x.quem===q&&x.tipo!=='variavel').forEach(x=>{
@@ -915,7 +918,7 @@ function buildItemMatrix(RRows){
 function monthDetailBox(ym){
   const fr=S.extras.closedMonths?.[ym];
   const rawCard=fr?(fr.items?.card||[]):monthItems(ym);
-  const offDesp=fr?(fr.items?.off||[]).filter(o=>o.kind!=='receita'&&!isOffOnCard(o)):S.off.filter(o=>offCounts(o,ym)&&o.kind!=='receita').map(o=>({...o,valor:offV(o,ym)}));
+  const offDesp=fr?(fr.items?.off||[]).filter(o=>o.kind!=='receita'&&!isOffOnCard(o)):S.off.filter(o=>offCounts(o,ym)&&o.kind!=='receita').map(o=>({...o,quem:offQuem(o,ym),valor:offV(o,ym)}));
   const box=(q,title,clsHdr,isConj)=>{
     const cList=rawCard.filter(i=>i.quem===q),oList=offDesp.filter(o=>o.quem===q);
     const all=[...oList.map(x=>({nome:x.nome,orig:'Fora do cartão',val:x.valor})),...cList.map(x=>({nome:x.desc,orig:`Cartão${x.sub?' · '+x.sub:''}`,val:x.valor}))].sort((a,b)=>b.val-a.val);
@@ -1193,7 +1196,7 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
   const offVal=o=>frozen?(+o.valor||0):offV(o,ym);
   const cards=scopes.map(s=>{
     const varG=rawItems.filter(i=>i.tipo==='variavel').reduce((a,i)=>a+i.valor*wFor(s.id,i.quem),0)
-      +offDespAll.filter(o=>o.origem==='extrato').reduce((a,o)=>a+offVal(o)*wFor(s.id,o.quem),0);
+      +offDespAll.filter(o=>o.origem==='extrato').reduce((a,o)=>a+offVal(o)*wFor(s.id,offQuem(o,ym)),0);
     const fixoG=Math.max(0,s.gasto-varG);
     const tetoVar=Math.max(0,s.renda-fixoG);
     const remVar=tetoVar-varG;
@@ -1263,10 +1266,10 @@ function rMes(){
   }
   const offAmt=o=>frozen?(+o.valor||0):offV(o,ym);
   const items=rawItems.map(i=>({...i,valor:i.valor*weight(i.quem)})).filter(i=>i.valor!==0).sort((a,b)=>b.valor-a.valor);
-  const off=offAll.filter(o=>weight(o.quem)>0).sort((a,b)=>(a.kind==='receita'?0:1)-(b.kind==='receita'?0:1)||(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99));
+  const off=offAll.filter(o=>weight(offQuem(o,ym))>0).sort((a,b)=>(a.kind==='receita'?0:1)-(b.kind==='receita'?0:1)||(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99));
   const offDesp=off.filter(o=>o.kind!=='receita'&&!isOffOnCard(o)),nPaid=offDesp.filter(o=>isPaid(ym,o.id)).length;
   const offOnCardN=off.filter(o=>isOffOnCard(o)).length;
-  const renda=off.filter(o=>o.kind==='receita').reduce((a,o)=>a+offAmt(o)*weight(o.quem),0);
+  const renda=off.filter(o=>o.kind==='receita').reduce((a,o)=>a+offAmt(o)*weight(offQuem(o,ym)),0);
   const recDates=offAll.filter(o=>o.kind==='receita'&&effectiveDay(o,ym)).sort((a,b)=>(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99)).map(o=>`${o.quem==='Conjunto'?'Casal':o.quem}: ${vencLabel(o,ym)}`).join(' · ');
   const cat={};items.forEach(i=>cat[i.cat]=(cat[i.cat]||0)+i.valor);
   const pend=S.tx.filter(x=>x.rev&&x.fatura===ym).length,i=Ms.indexOf(ym);
@@ -1281,14 +1284,14 @@ function rMes(){
 
   const buildPersonPanel=(q,title,subCls,isConj)=>{
     const cList=rawItems.filter(x=>x.quem===q).sort((a,b)=>b.valor-a.valor);
-    const oList=offDespAll.filter(o=>!isOffOnCard(o)&&o.quem===q).sort((a,b)=>(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99));
+    const oList=offDespAll.filter(o=>!isOffOnCard(o)&&offQuem(o,ym)===q).sort((a,b)=>(effectiveDay(a,ym)||99)-(effectiveDay(b,ym)||99));
     const sumC=cList.reduce((a,x)=>a+x.valor,0),sumO=oList.reduce((a,o)=>a+offAmt(o),0),totG=sumC+sumO;
     return `<div class="panel" style="flex:1;min-width:300px;margin-bottom:0">
       <h2>${title}</h2>
       <div class="tw"><table>
         <thead><tr><th class="l">Item</th><th class="l">Origem</th><th>Parc.</th><th>Valor (100%)</th>${isConj?'<th>50% (cada)</th>':''}</tr></thead>
         <tbody>
-          ${oList.map(o=>`<tr><td class="l"><b>${esc(o.nome)}</b>${(o.pagoPor||'Cristian')!=='Cristian'?` <small class="note">(pago p/ ${esc(o.pagoPor==='Proprio'?'cada um':o.pagoPor)})</small>`:''}</td><td class="l"><span class="pill-orig">Fora${effectiveDay(o,ym)?` · ${vencLabel(o,ym)}`:''}</span></td><td>–</td><td>${num(offAmt(o))}</td>${isConj?`<td class="col-j">${num(offAmt(o)*0.5)}</td>`:''}</tr>`).join('')}
+          ${oList.map(o=>`<tr><td class="l"><b>${esc(o.nome)}</b>${hasQuemOverride(o,ym)?' <span class="pill-orig" style="margin-left:4px">🤝 acordo</span>':''}${(o.pagoPor||'Cristian')!=='Cristian'?` <small class="note">(pago p/ ${esc(o.pagoPor==='Proprio'?'cada um':o.pagoPor)})</small>`:''}</td><td class="l"><span class="pill-orig">Fora${effectiveDay(o,ym)?` · ${vencLabel(o,ym)}`:''}</span></td><td>–</td><td>${num(offAmt(o))}</td>${isConj?`<td class="col-j">${num(offAmt(o)*0.5)}</td>`:''}</tr>`).join('')}
           ${cList.map(x=>`<tr><td class="l">${esc(x.desc.slice(0,40))}</td><td class="l"><span class="pill-orig">Cartão · ${TIPOS[x.tipo]}</span></td><td>${x.sub||'–'}</td><td>${num(x.valor)}</td>${isConj?`<td class="col-j">${num(x.valor*0.5)}</td>`:''}</tr>`).join('')}
           ${!oList.length&&!cList.length?`<tr><td class="l note" colspan="${isConj?5:4}">Nenhum item neste mês.</td></tr>`:''}
           <tr class="sub-row ${subCls}"><td class="l">= SOMA ${isConj?'CONJUNTAS':'INDIVIDUAL '+q.toUpperCase()}</td><td></td><td></td><td>${num(totG)}</td>${isConj?`<td>${num(totG*0.5)}</td>`:''}</tr>
@@ -1396,12 +1399,12 @@ function rMes(){
       <h2 style="margin:0">🧾 Contas &amp; Entradas do Mês (${lab(ym)}) <span class="note">· ${nPaid}/${offDesp.length} pagas${offOnCardN?` · ${offOnCardN} já no cartão`:''}</span></h2>
       <button class="b g" data-act="go-tab" data-go="fora" style="padding:5px 10px;font-size:12px">Gerenciar contas →</button>
     </div>
-    ${off.length?`<div class="tw"><table><tr><th class="l">Status</th><th class="l">Item</th><th>Data</th><th>Valor</th></tr>${off.map(o=>{const onCard=isOffOnCard(o),ok=isPaid(ym,o.id),ds=dueStatus(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'&&!onCard?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok||onCard?'opacity:.68':''}"><td class="l">${o.kind==='receita'?'<span class="pos">💰</span>':onCard?'<span class="due-badge due-later" title="Já contabilizado na fatura do cartão — não duplica">💳 Cartão</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${o.quem}${o.quem==='Conjunto'?' · 50/50':''}${esc(pTag)})</small></td><td>${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:esc(vencLabel(o,ym))}</td><td class="${onCard?'note':o.kind==='receita'?'pos':'neg'}">${onCard?`(${num(offAmt(o)*weight(o.quem))})`:(o.kind==='receita'?'+':'-')+num(offAmt(o)*weight(o.quem))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
+    ${off.length?`<div class="tw"><table><tr><th class="l">Status</th><th class="l">Item</th><th>Data</th><th>Valor</th></tr>${off.map(o=>{const onCard=isOffOnCard(o),ok=isPaid(ym,o.id),ds=dueStatus(o,ym),oq=offQuem(o,ym),ov=hasQuemOverride(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'&&!onCard?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok||onCard?'opacity:.68':''}"><td class="l">${o.kind==='receita'?'<span class="pos">💰</span>':onCard?'<span class="due-badge due-later" title="Já contabilizado na fatura do cartão — não duplica">💳 Cartão</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${oq}${oq==='Conjunto'?' · 50/50':ov?' · 100% acordo':''}${esc(pTag)})</small></td><td>${ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:esc(vencLabel(o,ym))}</td><td class="${onCard?'note':o.kind==='receita'?'pos':'neg'}">${onCard?`(${num(offAmt(o)*weight(oq))})`:(o.kind==='receita'?'+':'-')+num(offAmt(o)*weight(oq))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
   </div>
-  ${activeLoans(ym).filter(l=>!l.quitado).map(l=>`<div class="loan-strip" data-act="go-tab" data-go="fora" title="Abrir painel completo de financiamentos">
-    <div><b>🚗 ${esc(l.o.nome)}</b>${isOffOnCard(l.o)?' <span class="pill-orig">💳 no cartão</span>':''} <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${l.hasRate?`quitação ~${brl(l.pvHoje)} · nominal ${brl(l.restVal)}`:brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
+  ${activeLoans(ym).filter(l=>!l.quitado).map(l=>{const oq=offQuem(l.o,ym),ov=hasQuemOverride(l.o,ym);return `<div class="loan-strip" data-act="go-tab" data-go="fora" title="Abrir painel completo de financiamentos">
+    <div><b>🚗 ${esc(l.o.nome)}</b>${isOffOnCard(l.o)?' <span class="pill-orig">💳 no cartão</span>':''}${ov?` <span class="pill-orig">🤝 100% ${esc(oq)} em ${lab(ym)}</span>`:''} <span class="note">· <b>${l.pagas}/${l.total}</b> pagas · faltam <b>${l.faltam}</b> (${l.hasRate?`quitação ~${brl(l.pvHoje)} · nominal ${brl(l.restVal)}`:brl(l.restVal)}) · quita em <b>${lab(l.endYm)}</b></span></div>
     <span class="due-badge due-soon">${l.pct}% pago →</span>
-  </div>`).join('')}
+  </div>`}).join('')}
 
   <div class="sec-lbl">Análises e Detalhamento (clique para abrir)</div>
   <details class="acc">
@@ -1469,10 +1472,10 @@ function flow(withPlans=S.settings.includePlans){
     const inc={Cristian:0,Pedro:0},card={Cristian:0,Pedro:0},offP={Cristian:0,Pedro:0},offc={};
     const ind={Cristian:0,Pedro:0};let conj=0;
     const sh=q=>({Cristian:{Cristian:1,Pedro:0},Pedro:{Cristian:0,Pedro:1},Conjunto:{Cristian:0.5,Pedro:0.5}}[q]);
-    S.off.forEach(o=>{if(!offCounts(o,ym))return;const raw=offV(o,ym),w=sh(o.quem);
+    S.off.forEach(o=>{if(!offCounts(o,ym))return;const oq=offQuem(o,ym),raw=offV(o,ym),w=sh(oq);
       ['Cristian','Pedro'].forEach(q=>{const v=raw*w[q];o.kind==='receita'?inc[q]+=v:offP[q]+=v});
       if(o.kind!=='receita'){
-        if(o.quem==='Conjunto')conj+=raw;else ind[o.quem]+=raw;
+        if(oq==='Conjunto')conj+=raw;else ind[oq]+=raw;
         const c=o.cat||'Outros';offc[c]=(offc[c]||0)+raw;
       }});
     monthItems(ym,withPlans).forEach(i=>{
@@ -2249,8 +2252,65 @@ function loanStats(o,refYm=S.settings.base){
     custoAnteciparUltima:+custoAnteciparUltima.toFixed(2),econAnteciparUltima:+econAnteciparUltima.toFixed(2),econAnteciparPct,
     jurosMesAtual:+jurosMesAtual.toFixed(2),amortMesAtual:+amortMesAtual.toFixed(2)};
 }
+function parseAcordoText(rawText){
+  const txt=String(rawText||'').trim();
+  if(!txt)return [];
+  if(txt.startsWith('[')||txt.startsWith('{')){
+    try{
+      const j=JSON.parse(txt);
+      const arr=Array.isArray(j)?j:(Array.isArray(j.itens)?j.itens:[]);
+      return arr.map(x=>({desc:String(x.desc||x.nome||'').trim(),valor:Math.abs(+(x.valor||0)),quem:/pedro/i.test(x.quem||'')?'Pedro':'Cristian'})).filter(x=>x.desc&&x.valor>0);
+    }catch(e){}
+  }
+  const out=[];
+  txt.split(/\r?\n/).forEach(line=>{
+    const l=line.trim();
+    if(!l)return;
+    // Ignora cabeçalhos e linhas puras de resumo
+    if(/^(descri[çc][ãa]o|item|quem pagou|total geral|total para cada|saldo devedor|sum de valor)/i.test(l))return;
+    let cols=l.includes('\t')?l.split('\t').map(s=>s.trim()):l.includes(';')?l.split(';').map(s=>s.trim()):l.split(/\s{2,}/).map(s=>s.trim());
+    // Se tiver colunas extras à direita (como tabela dinâmica colada do Sheets), lê apenas as 3 primeiras
+    if(cols.length>=3){
+      const desc=cols[0],val=pBankMoney(cols[1]),qRaw=cols[2];
+      if(!desc||isNaN(val)||val<=0||!/cristian|pedro/i.test(qRaw))return;
+      out.push({desc,valor:+Math.abs(val).toFixed(2),quem:/pedro/i.test(qRaw)?'Pedro':'Cristian'});
+    }else{
+      const m=l.match(/^(.+?)\s+(?:R\$\s*)?([\d.,]+)\s+(Cristian|Pedro)\b/i);
+      if(m){
+        const val=pBankMoney(m[2]);
+        if(!isNaN(val)&&val>0)out.push({desc:m[1].trim(),valor:+Math.abs(val).toFixed(2),quem:/pedro/i.test(m[3])?'Pedro':'Cristian'});
+      }
+    }
+  });
+  return out;
+}
+function acordoStats(o,refYm=S.settings.base){
+  const a=o?.acordo;
+  if(!a)return null;
+  const itens=Array.isArray(a.itens)?a.itens:[];
+  const sumC=+itens.filter(x=>x.quem==='Cristian').reduce((s,x)=>s+(+x.valor||0),0).toFixed(2);
+  const sumP=+itens.filter(x=>x.quem==='Pedro').reduce((s,x)=>s+(+x.valor||0),0).toFixed(2);
+  const total=+(sumC+sumP).toFixed(2);
+  const cada=+(total/2).toFixed(2);
+  const saldoIni=+(sumC-cada).toFixed(2); // >0: Pedro deve ao Cristian; <0: Cristian deve ao Pedro
+  const pagadorSolo=a.pagadorSolo||(saldoIni>=0?'Pedro':'Cristian');
+  const meses=[...(Array.isArray(a.meses)?a.meses:[])].filter(m=>m&&m.ym).sort((x,y)=>x.ym.localeCompare(y.ym));
+  const soloMeses=meses.filter(m=>m.quem===pagadorSolo);
+  const soloTotal=soloMeses.length;
+  const soloFeitas=soloMeses.filter(m=>m.ym<refYm||(m.ym===refYm&&isPaid(refYm,o.id))).length;
+  const soloIdx=soloMeses.findIndex(m=>m.ym===refYm);
+  const soloFaltam=Math.max(0,soloTotal-soloFeitas);
+  const lastSoloYm=soloMeses.length?soloMeses[soloMeses.length-1].ym:'';
+  const voltaNormalYm=lastSoloYm?addM(lastSoloYm,1):'';
+  const pmt=offV(o,refYm);
+  const abatePorParcela=+(pmt*0.5).toFixed(2);
+  const abateAteRef=+(soloFeitas*abatePorParcela).toFixed(2);
+  const abateTotal=+(soloTotal*abatePorParcela).toFixed(2);
+  const saldoPosAcordo=+(Math.abs(saldoIni)-abateTotal).toFixed(2);
+  return {a,itens,sumC,sumP,total,cada,saldoIni,pagadorSolo,meses,soloMeses,soloTotal,soloFeitas,soloFaltam,soloIdx,lastSoloYm,voltaNormalYm,abatePorParcela,abateAteRef,abateTotal,saldoPosAcordo};
+}
 function activeLoans(refYm=S.settings.base){
-  return S.off.filter(o=>o.kind!=='receita'&&((+o.np||0)>1||o.contrato||(o.fim&&o.inicio&&diffM(o.inicio,o.fim)>=1&&/carro|veic|moto|financ|emprest|consorc|imovel|apart|parc/i.test((o.nome||'')+' '+(o.cat||'')))))
+  return S.off.filter(o=>o.kind!=='receita'&&((+o.np||0)>1||o.contrato||o.acordo||(o.fim&&o.inicio&&diffM(o.inicio,o.fim)>=1&&/carro|veic|moto|financ|emprest|consorc|imovel|apart|parc/i.test((o.nome||'')+' '+(o.cat||'')))))
     .map(o=>loanStats(o,refYm));
 }
 function rFora(){
@@ -2263,25 +2323,50 @@ function rFora(){
   const onCardDes=des.filter(o=>act(o)&&isOffOnCard(o));
   const cats=[...new Set([...OCATS,...des.map(o=>o.cat||'Outros')])].filter(c=>c!=='Renda'),tot=l=>l.filter(counts).reduce((a,o)=>a+offV(o,ref),0);
   const renda=rec.filter(act).reduce((a,o)=>a+offV(o,ref),0),fora=tot(des),pagoVal=paidDes.reduce((a,o)=>a+offV(o,ref),0);
-  const conjDes=actDes.filter(o=>o.quem==='Conjunto').reduce((a,o)=>a+offV(o,ref),0);
+  const conjDes=actDes.filter(o=>offQuem(o,ref)==='Conjunto').reduce((a,o)=>a+offV(o,ref),0);
   const indDes=fora-conjDes;
   const loans=activeLoans(ref);
-  const loansPanel=loans.length?`<div class="sec-lbl">Financiamentos &amp; Parcelamentos (ex.: Carro)</div>
+  const loansPanel=loans.length?`<div class="sec-lbl">Acompanhamento de Financiamentos &amp; Acordos</div>
+  <div class="note" style="margin:-4px 0 12px">🔗 Estes cartões acompanham diretamente os itens já cadastrados em <b>Contas Fixas &amp; Compromissos</b> acima — <b>não somam em dobro</b> nos totais do mês.</div>
   <div class="loan-grid">${loans.map(l=>{
     const ico=/carro|veic|moto|auto|kicks|nissan/i.test(l.o.nome+' '+l.o.cat+' '+(l.c?.veiculo||''))?'🚗':/imovel|casa|apart/i.test(l.o.nome)?'🏠':'📄';
-    const isConj=l.o.quem==='Conjunto',onCard=isOffOnCard(l.o),c=l.c;
+    const oq=offQuem(l.o,ref),ov=hasQuemOverride(l.o,ref),isConj=oq==='Conjunto',onCard=isOffOnCard(l.o),c=l.c;
+    const ac=acordoStats(l.o,ref);
     const subParts=[
       c?.placa?`${esc(c.placa)}${c.anoFab&&c.anoMod?` (${c.anoFab}/${c.anoMod})`:''}`:'',
       c?.credor?esc(c.credor):'',
-      `${l.o.quem}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''}`,
+      ov?`<b>🤝 ${esc(oq)} 100% em ${lab(ref)} (acordo)</b>`:`${esc(oq)}${isConj?` (50/50 · ${brl(l.pmt*0.5)} cada)`:''}`,
       onCard?'<b>💳 Pago no cartão</b>':`Pago por: <b>${esc(l.o.pagoPor||'Cristian')}</b>`,
       l.o.venc?`Venc. dia ${l.o.venc}`:'',
-      l.ant?`${l.ant} antecipada(s)`:''
+      l.ant?`${l.ant} antecipada(s)`:'',
+      `🔗 Conta fixa em ${esc(l.o.cat||'Transporte')}`
     ].filter(Boolean).join(' · ');
     const oppBox=(l.hasRate&&!l.quitado)?`<div class="loan-opp">
       <div><b>💡 Antecipar última parcela (${l.total}ª) hoje:</b> <span class="pos"><b>~${brl(l.custoAnteciparUltima)}</b></span> <span class="note">(economia de <b>${brl(l.econAnteciparUltima)}</b> · <b>${l.econAnteciparPct}% off</b> na Tabela ${esc(c?.sistema||'PRICE')} a ${l.taxaMensal.toFixed(2).replace('.',',')}% a.m.)</span></div>
       <div><b>💰 Quitação total estimada hoje:</b> <b>~${brl(l.pvHoje)}</b> <span class="note">(economiza <b>${brl(l.jurosRestantes)}</b> em juros vs nominal ${brl(l.restVal)}${l.restituicaoSeguro>0?` · + restituição est. seguro prestamista <b>~${brl(l.restituicaoSeguro)}</b> → líquido <b class="pos">~${brl(l.quitacaoLiquida)}</b>`:''})</span></div>
     </div>`:'';
+    const acordoBanner=ac?`<div class="loan-acordo-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b>🤝 ${esc(ac.a.titulo||'Acordo do Casal — Compensação')}</b>
+        <span class="due-badge ${ac.soloFaltam===0?'due-ok':'due-soon'}">${ac.soloFaltam===0?'Compensação concluída ✓':`${ac.soloFeitas}/${ac.soloTotal} parc. solo · volta 50/50 em ${ac.voltaNormalYm?lab(ac.voltaNormalYm):'–'}`}</span>
+      </div>
+      <div class="note" style="margin:2px 0 6px">${ac.total>0?`Custos iniciais: Cristian <b>${brl(ac.sumC)}</b> · Pedro <b>${brl(ac.sumP)}</b> · 50% cada <b>${brl(ac.cada)}</b> · Saldo inicial <b>${brl(Math.abs(ac.saldoIni))}</b>. `:''}${ac.soloTotal>0?`Cada parcela 100% ${esc(ac.pagadorSolo)} abate <b>${brl(ac.abatePorParcela)}</b> (50% da parcela) → ${ac.soloTotal}× = <b>${brl(ac.abateTotal)}</b>.`:''}</div>
+      ${ac.meses.length?`<div class="acordo-chips">${ac.meses.map(m=>{
+        const isSolo=m.quem===ac.pagadorSolo;
+        const done=m.ym<ref||(m.ym===ref&&l.curPaid);
+        const isNow=m.ym===ref;
+        const stIco=done?'✓':isNow?'●':'○';
+        return `<span class="acordo-chip ${isSolo?(done?'done':isNow?'now':'solo'):'split'}" title="${esc(m.nota||'')}">${stIco} ${lab(m.ym)}: <b>${isSolo?`100% ${esc(m.quem)}`:'50/50'}</b>${m.nota?` <small>(${esc(m.nota)})</small>`:''}</span>`;
+      }).join('')}${ac.voltaNormalYm?`<span class="acordo-chip back">→ ${lab(ac.voltaNormalYm)}+: <b>Conjunto 50/50</b></span>`:''}</div>`:''}
+    </div>`:'';
+    const acordoDrawer=ac&&(ac.itens.length||ac.a.obs)?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px">🤝 Detalhamento do Acordo (${ac.itens.length} itens iniciais · ${brl(ac.total)})</summary><div class="acc-body" style="padding:12px">
+      ${ac.a.obs?`<div class="note" style="margin:0 0 10px"><b>Regra combinada:</b> ${esc(ac.a.obs)}</div>`:''}
+      ${ac.itens.length?`<div class="tw" style="max-height:280px"><table>
+        <tr><th class="l">Item (Entrada / Manutenção)</th><th class="l">Quem pagou</th><th>Valor</th></tr>
+        ${ac.itens.map(it=>`<tr><td class="l">${esc(it.desc)}</td><td class="l"><span class="tag t-${it.quem}">${it.quem}</span></td><td>${brl(it.valor)}</td></tr>`).join('')}
+        <tr class="tot"><td class="l">Total geral (Cristian ${brl(ac.sumC)} · Pedro ${brl(ac.sumP)})</td><td class="l">50% cada: ${brl(ac.cada)}</td><td>${brl(ac.total)}</td></tr>
+      </table></div>`:''}
+    </div></details>`:'';
     const cobHtml=(c?.coberturas||[]).length?`<ul class="det-list">${c.coberturas.map(cb=>`<li><span><b>${esc(cb.tipo||'')}</b>${cb.max_parcelas?` (até ${cb.max_parcelas} parc.)`:''}${cb.carencia_dias?` · carência ${cb.carencia_dias}d`:''}${cb.franquia_itt_dias?` · franquia ${cb.franquia_itt_dias}d`:''}</span><b>${cb.limite?`Limite ${brl(cb.limite)}`:''}${cb.premio?` · prêmio ${brl(cb.premio)}`:''}</b></li>`).join('')}</ul>`:'';
     const contractDrawer=c?`<details class="acc" style="margin:2px 0 0"><summary style="padding:9px 12px;font-size:12.5px">📋 Ficha completa do contrato, taxas &amp; seguro prestamista</summary><div class="acc-body" style="padding:12px">
       <div class="loan-sheet">
@@ -2348,23 +2433,26 @@ function rFora(){
         <div><small>Quita em</small><b>${lab(l.endYm)}</b></div>
       </div>
       ${oppBox}
+      ${acordoBanner}
       <div class="bar" style="margin:0">
         ${!l.quitado&&!onCard&&offActive(l.o,ref)?`<button class="b ${l.curPaid?'g':''}" data-act="quick-pay" data-id="${l.o.id}" data-ym="${ref}" style="padding:5px 10px;font-size:12px" ${l.curPaid?'disabled':''}>${l.curPaid?`✓ ${lab(ref)} paga`:`✓ Marcar ${lab(ref)} paga`}</button>`:''}
         ${!l.quitado?`<button class="b g" data-act="loan-antecipar" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px" title="Abate 1 parcela do final do contrato">⚡ Antecipar 1 parcela</button>`:''}
         <button class="b g" data-act="loan-amort" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">🧪 Simular quitação</button>
         <button class="b g" data-act="loan-contract" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${c?'✏️ Editar contrato':'📄 Importar contrato'}</button>
+        <button class="b g" data-act="loan-acordo" data-id="${l.o.id}" style="padding:5px 10px;font-size:12px">${ac?'🤝 Editar acordo':'🤝 Acordo do Casal'}</button>
       </div>
+      ${acordoDrawer}
       ${contractDrawer}
     </div>`;
   }).join('')}</div>`:'';
   const catOpts=sel=>cats.map(c=>`<option value="${esc(c)}" ${c===(sel||'Outros')?'selected':''}>${esc(c)}</option>`).join('');
   const pagoPorOpts=sel=>[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','💳 No cartão (já na fatura)']].map(([k,v])=>`<option value="${k}" ${(sel||'Cristian')===k?'selected':''}>${v}</option>`).join('');
   const vencTipoOpts=sel=>Object.entries(VENC_TIPOS).map(([k,v])=>`<option value="${k}" ${(sel||'fixo')===k?'selected':''}>${v}</option>`).join('');
-  const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),onCard=isOffOnCard(o),ds=active&&!isRec?dueStatus(o,ref):null,vt=o.vencTipo||'fixo',effD=effectiveDay(o,ref);return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':onCard?'opacity:.8':''}">
+  const row=(o,isRec)=>{const[t,bg,fg]=st(o),ok=isPaid(ref,o.id),active=act(o),onCard=isOffOnCard(o),ds=active&&!isRec?dueStatus(o,ref):null,vt=o.vencTipo||'fixo',effD=effectiveDay(o,ref),oq=offQuem(o,ref),ov=hasQuemOverride(o,ref);return `<tr data-id="${o.id}" style="${t==='encerrado'?'opacity:.55':onCard?'opacity:.8':''}">
    <td class="l"><input class="d" data-f="nome" value="${esc(o.nome)}"></td>
    ${isRec?'':`<td class="l">${onCard?'<span class="due-badge due-later" title="Pago no cartão — não soma em dobro">💳 Cartão</span>':active?`<input type="checkbox" data-paid="${o.id}" data-ym="${ref}" ${ok?'checked':''} title="Marcar como pago em ${lab(ref)}">`:'–'}</td>`}
    ${isRec?'':`<td class="l"><select data-f="cat">${catOpts(o.cat)}</select></td>`}
-   <td class="l"><select data-f="quem">${quemOpts(o.quem)}</select></td>
+   <td class="l"><select data-f="quem">${quemOpts(o.quem)}</select>${ov?`<div style="margin-top:2px"><span class="pill-orig" style="margin:0;color:var(--accent)" title="Neste mês (${lab(ref)}) vale o acordo de rateio especial">🤝 ${esc(oq)} em ${lab(ref)}</span></div>`:''}</td>
    ${isRec?'':`<td class="l"><select data-f="pagoPor" title="De qual conta/salário sai o pagamento (ou se já é pago no cartão)">${pagoPorOpts(o.pagoPor)}</select></td>`}
    <td><input type="number" step="0.01" data-f="valor" value="${o.valor}"></td>
    <td class="l"><div style="display:inline-flex;align-items:center;gap:5px">
@@ -2396,7 +2484,6 @@ function rFora(){
    <div class="card"><small>Individuais Fora do Cartão</small><b>${brl(indDes)}</b><small class="sub">Total fora: ${brl(fora)}${onCardDes.length?` · +${onCardDes.length} no cartão`:''}</small></div>
    <div class="card ${paidDes.length===actDes.length&&actDes.length?'c-pos':'c-warn'}"><small>Contas pagas (${lab(ref)})</small><b>${paidDes.length}/${actDes.length}</b><small class="sub">${brl(pagoVal)} pagos · faltam ${brl(Math.max(0,fora-pagoVal))}</small></div>
   </div>
-  ${loansPanel}
   ${dueAlertsPanel(ref,true)}
   <div class="sec-lbl">Rendas &amp; Contas Recorrentes</div>
   <div class="panel">
@@ -2415,7 +2502,8 @@ function rFora(){
       <tr><th class="l">Nome</th><th class="l">Pago</th><th class="l">Categoria</th><th class="l">Quem</th><th class="l">Pago por</th><th>Valor</th><th class="l">Venc. / Regra</th><th class="l">Freq.</th><th class="l">Início</th><th class="l">Fim</th><th>Parc.</th><th>Reaj. %</th><th></th><th></th></tr>
       ${desGroups.map(g=>`<tr class="sec"><td colspan="14"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(g.c)} · ${brl(tot(g.l))} fora do cartão em ${lab(ref)}</span><button class="b g" data-act="add-off" data-cat="${esc(g.c)}" data-kind="despesa" style="padding:2px 8px;font-size:11px">+ ${esc(g.c)}</button></div></td></tr>${g.l.map(o=>row(o,false)).join('')}`).join('')}
     </table></div>`:'<div class="note">Nenhuma despesa cadastrada.</div>'}
-  </div>`;
+  </div>
+  ${loansPanel}`;
 }
 
 function irpfYears(){
@@ -2445,7 +2533,7 @@ function irpfYearData(yr){
       const cByQ={Cristian:0,Pedro:0,Conjunto:0};
       cList.forEach(x=>cByQ[x.quem]=(cByQ[x.quem]||0)+x.valor);
       const oByQ={Cristian:0,Pedro:0,Conjunto:0};
-      S.off.filter(o=>o.kind!=='receita'&&offCounts(o,ym)).forEach(o=>{oByQ[o.quem]=(oByQ[o.quem]||0)+offV(o,ym)});
+      S.off.filter(o=>o.kind!=='receita'&&offCounts(o,ym)).forEach(o=>{const oq=offQuem(o,ym);oByQ[oq]=(oByQ[oq]||0)+offV(o,ym)});
       cardTotal=cByQ.Cristian+cByQ.Pedro+cByQ.Conjunto;
       offTotal=oByQ.Cristian+oByQ.Pedro+oByQ.Conjunto;
       cristianCPF=cardTotal+(ir.includeOffInCristian!==false?offTotal:0);
@@ -3140,6 +3228,7 @@ function act(el){
   else if(a==='add-off'){const d=el.dataset;S.off.push({id:Date.now(),nome:d.nome||'Novo item',quem:d.quem||'Conjunto',pagoPor:'Cristian',kind:d.kind||'despesa',valor:0,inicio:S.settings.base,fim:null,cat:d.cat||'',freq:d.freq||'mensal'})}
   else if(a==='add-loan'){openLoanContractModal(null);return}
   else if(a==='loan-contract'){openLoanContractModal(el.dataset.id);return}
+  else if(a==='loan-acordo'){openLoanAcordoModal(el.dataset.id);return}
   else if(a==='loan-antecipar'){
     const o=S.off.find(x=>String(x.id)===String(el.dataset.id));
     if(!o)return;
@@ -3775,7 +3864,7 @@ function yearCategoryStats(yr){
     }else{
       const cList=ym<=base?S.tx.filter(x=>x.fatura===ym&&live(x)):monthItems(ym,false);
       cList.forEach(x=>addCat(x.cat||'Sem categoria',x.valor*weight(x.quem)));
-      S.off.filter(o=>o.kind!=='receita'&&offCounts(o,ym)).forEach(o=>addCat(o.cat||'Outros',offV(o,ym)*weight(o.quem)));
+      S.off.filter(o=>o.kind!=='receita'&&offCounts(o,ym)).forEach(o=>addCat(o.cat||'Outros',offV(o,ym)*weight(offQuem(o,ym))));
     }
     if(mTot>0){total+=mTot;activeMonths++;activeDays+=daysInMonth(ym)}
   }
@@ -4025,16 +4114,29 @@ function openQuickAdd(mode='cartao'){
 }
 function openLoanContractModal(offId){
   const qm=document.getElementById('qmodal');if(!qm)return;
-  const existing=offId!=null?S.off.find(x=>String(x.id)===String(offId)):null;
+  const offDesps=S.off.filter(x=>x.kind!=='receita');
+  const autoMatch=offId==null?offDesps.find(x=>/carro|veic|financ|kicks|nissan/i.test(x.nome+' '+(x.cat||''))):null;
+  let existing=offId!=null?S.off.find(x=>String(x.id)===String(offId)):(autoMatch||null);
   const b=S.settings.base;
   let draftC=existing?.contrato?structuredClone(existing.contrato):{};
   const v=(k,def)=>existing?(existing[k]??def):def;
+  const linkSelector=offId==null&&offDesps.length?`<div class="guide-card" style="margin-bottom:10px;border-left:3px solid var(--accent)">
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px">
+        <b>🔗 Vincular a uma conta fixa já cadastrada (evita duplicar o valor!)</b>
+        <select id="lc-link">
+          ${offDesps.map(x=>`<option value="${x.id}" ${existing&&x.id===existing.id?'selected':''}>${esc(x.nome)} (${esc(x.cat||'Outros')} · ${brl(x.valor)})</option>`).join('')}
+          <option value="" ${!existing?'selected':''}>+ Criar uma nova conta fixa</option>
+        </select>
+      </label>
+      <div class="note" style="margin:4px 0 0">Se o financiamento já existe em <i>Contas Fixas (Transporte)</i>, mantenha-o selecionado acima para apenas vincular o contrato sem criar uma despesa duplicada.</div>
+    </div>`:'';
   qm.hidden=false;
   qm.innerHTML=`<div class="qbox qbox-wide">
     <div class="bar" style="justify-content:space-between;margin-bottom:10px">
       <h2 style="margin:0">🚗 ${existing?'Contrato do Financiamento':'Novo Financiamento'}</h2>
       <button class="b g" type="button" id="lc-x" style="padding:4px 10px">✕</button>
     </div>
+    ${linkSelector}
     <div class="guide-card" style="margin-bottom:12px">
       <b>📋 Importar JSON do contrato (opcional — preenche tudo em 1 clique)</b>
       <div class="note" style="margin:3px 0 6px">Cole abaixo o JSON extraído do contrato (incl. financiamento e seguro prestamista). Os dados ficam salvos apenas na sua conta privada (Supabase), nunca no código público.</div>
@@ -4051,7 +4153,7 @@ function openLoanContractModal(offId){
       <label>1ª parcela (mês)<input id="lc-ini" type="month" value="${v('inicio',b)}"></label>
       <label>Última parcela (mês)<input id="lc-fim" type="month" value="${v('fim',addM(v('inicio',b),(+v('np',48)||48)-1))}"></label>
       <label>Dia de vencimento<input id="lc-venc" type="number" min="1" max="31" value="${v('venc',26)}"></label>
-      <label>Quem (rateio)<select id="lc-quem">${['Conjunto','Cristian','Pedro'].map(q=>`<option value="${q}" ${v('quem','Conjunto')===q?'selected':''}>${q==='Conjunto'?'Conjunto (50/50)':q}</option>`).join('')}</select></label>
+      <label>Quem (rateio padrão)<select id="lc-quem">${['Conjunto','Cristian','Pedro'].map(q=>`<option value="${q}" ${v('quem','Conjunto')===q?'selected':''}>${q==='Conjunto'?'Conjunto (50/50)':q}</option>`).join('')}</select></label>
       <label>Pago por<select id="lc-ppor">${[['Cristian','Cristian'],['Pedro','Pedro (conta/salário)'],['Proprio','Cada um (s/ acerto)'],['Cartao','💳 No cartão']].map(([k,l])=>`<option value="${k}" ${v('pagoPor','Cristian')===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Taxa de juros (% a.m.)<input id="lc-taxa" type="number" step="0.01" value="${draftC.taxaMensal||''}" placeholder="ex: 1.50"></label>
       <label>CET (% a.m.)<input id="lc-cet" type="number" step="0.01" value="${draftC.cetMensal||''}" placeholder="ex: 2.00"></label>
@@ -4074,6 +4176,22 @@ function openLoanContractModal(offId){
   qm.querySelector('#lc-x').onclick=close;
   qm.querySelector('#lc-cancel').onclick=close;
   qm.onclick=e=>{if(e.target===qm)close()};
+  const linkSel=qm.querySelector('#lc-link');
+  if(linkSel)linkSel.onchange=()=>{
+    const picked=linkSel.value?S.off.find(x=>String(x.id)===String(linkSel.value)):null;
+    existing=picked||null;
+    draftC=existing?.contrato?structuredClone(existing.contrato):{};
+    if(existing){
+      qm.querySelector('#lc-nome').value=existing.nome||'';
+      qm.querySelector('#lc-val').value=existing.valor||0;
+      qm.querySelector('#lc-np').value=existing.np||48;
+      qm.querySelector('#lc-ini').value=existing.inicio||b;
+      qm.querySelector('#lc-fim').value=existing.fim||addM(existing.inicio||b,(+existing.np||48)-1);
+      qm.querySelector('#lc-venc').value=existing.venc||26;
+      qm.querySelector('#lc-quem').value=existing.quem||'Conjunto';
+      qm.querySelector('#lc-ppor').value=existing.pagoPor||'Cristian';
+    }
+  };
   qm.querySelector('#lc-parse').onclick=()=>{
     const msg=qm.querySelector('#lc-msg');
     try{
@@ -4131,6 +4249,141 @@ function openLoanContractModal(offId){
     }
     qm.hidden=true;save();render();
   };
+}
+function openLoanAcordoModal(offId){
+  const qm=document.getElementById('qmodal');if(!qm)return;
+  const o=S.off.find(x=>String(x.id)===String(offId));
+  if(!o)return;
+  const curA=o.acordo?structuredClone(o.acordo):{
+    titulo:`Acordo ${o.nome}`,
+    pagadorSolo:'Pedro',
+    obs:'',
+    itens:[],
+    meses:[
+      {ym:'2026-09',quem:'Pedro',nota:'1ª parc. solo'},
+      {ym:'2026-10',quem:'Conjunto',nota:'50/50 (comp. jan/27)'},
+      {ym:'2026-11',quem:'Pedro',nota:'2ª parc. solo'},
+      {ym:'2026-12',quem:'Pedro',nota:'3ª parc. solo'},
+      {ym:'2027-01',quem:'Pedro',nota:'4ª e última solo'}
+    ]
+  };
+  let itens=Array.isArray(curA.itens)?curA.itens.map(x=>({...x})):[];
+  let meses=Array.isArray(curA.meses)?curA.meses.map(x=>({...x})):[];
+  const renderBody=()=>{
+    const sumC=+itens.filter(x=>x.quem==='Cristian').reduce((s,x)=>s+(+x.valor||0),0).toFixed(2);
+    const sumP=+itens.filter(x=>x.quem==='Pedro').reduce((s,x)=>s+(+x.valor||0),0).toFixed(2);
+    const tot=+(sumC+sumP).toFixed(2),cada=+(tot/2).toFixed(2),saldo=+(sumC-cada).toFixed(2);
+    const pagSolo=qm.querySelector('#ac-pag')?.value||curA.pagadorSolo||'Pedro';
+    const nSolo=meses.filter(m=>m.quem===pagSolo).length;
+    const abate=+(nSolo*(offV(o,S.settings.base)*0.5)).toFixed(2);
+    const sumEl=qm.querySelector('#ac-itens-sum');
+    if(sumEl)sumEl.innerHTML=itens.length
+      ?`<b>${itens.length} itens lidos:</b> Cristian <b>${brl(sumC)}</b> · Pedro <b>${brl(sumP)}</b> · Total <b>${brl(tot)}</b> · 50% cada <b>${brl(cada)}</b> · Saldo inicial ${saldo>=0?`Pedro → Cristian`:`Cristian → Pedro`}: <b class="pos">${brl(Math.abs(saldo))}</b>`
+      :`Nenhum item inicial importado ainda (opcional — cole sua tabela acima).`;
+    const mEl=qm.querySelector('#ac-meses-list');
+    if(mEl)mEl.innerHTML=`<div class="tw" style="max-height:220px"><table>
+      <tr><th class="l">Mês</th><th class="l">Rateio neste mês</th><th class="l">Observação curta</th><th></th></tr>
+      ${meses.sort((a,b)=>a.ym.localeCompare(b.ym)).map((m,idx)=>`<tr data-midx="${idx}">
+        <td class="l"><input type="month" data-am="ym" value="${esc(m.ym)}"></td>
+        <td class="l"><select data-am="quem">${[['Pedro','100% Pedro (solo)'],['Conjunto','Conjunto (50/50)'],['Cristian','100% Cristian (solo)']].map(([k,l])=>`<option value="${k}" ${m.quem===k?'selected':''}>${l}</option>`).join('')}</select></td>
+        <td class="l"><input class="d" style="width:185px" data-am="nota" value="${esc(m.nota||'')}" placeholder="ex: compensada em jan/27"></td>
+        <td><button class="b r" type="button" data-am-del="${idx}" style="padding:3px 8px">×</button></td>
+      </tr>`).join('')}
+    </table></div>
+    <div class="note" style="margin-top:6px"><b>Resumo do cronograma:</b> <b>${nSolo}</b> parcela(s) 100% ${esc(pagSolo)} (abate <b>${brl(abate)}</b>, equivalente a 50% × ${nSolo} parcelas). Meses fora desta lista usam automaticamente o rateio padrão (<b>${esc(o.quem)}</b>).</div>`;
+    mEl?.querySelectorAll('[data-am]').forEach(el=>el.addEventListener('change',()=>{
+      const idx=+el.closest('tr').dataset.midx;
+      meses[idx][el.dataset.am]=el.value;
+      renderBody();
+    }));
+    mEl?.querySelectorAll('[data-am-del]').forEach(b=>b.addEventListener('click',()=>{
+      meses.splice(+b.dataset.amDel,1);
+      renderBody();
+    }));
+  };
+  qm.hidden=false;
+  qm.innerHTML=`<div class="qbox qbox-wide">
+    <div class="bar" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">🤝 Acordo do Casal — ${esc(o.nome)}</h2>
+      <button class="b g" type="button" id="ac-x" style="padding:4px 10px">✕</button>
+    </div>
+    <div class="fire-grid" style="margin-bottom:10px">
+      <label style="grid-column:span 2">Título do acordo<input id="ac-tit" value="${esc(curA.titulo||`Acordo ${o.nome}`)}"></label>
+      <label>Quem compensa com parcelas solo<select id="ac-pag"><option value="Pedro" ${(curA.pagadorSolo||'Pedro')==='Pedro'?'selected':''}>Pedro</option><option value="Cristian" ${curA.pagadorSolo==='Cristian'?'selected':''}>Cristian</option></select></label>
+    </div>
+    <div class="guide-card" style="margin-bottom:10px">
+      <b>1. Custos iniciais (Entrada, Despachante &amp; Manutenções)</b>
+      <div class="note" style="margin:2px 0 6px">Cole diretamente a tabela do Excel / Google Sheets (colunas <i>Descrição | Valor | Quem pagou</i>) — colunas de resumo à direita são ignoradas automaticamente.</div>
+      <textarea id="ac-paste" class="wa-preview" style="min-height:84px;margin-top:0" placeholder="Entrada&#9;R$ 5.000,00&#9;Cristian&#10;Despachante&#9;R$ 500,00&#9;Cristian&#10;Manutenção&#9;R$ 800,00&#9;Pedro"></textarea>
+      <div class="bar" style="margin:6px 0 4px;justify-content:space-between">
+        <div class="bar" style="margin:0">
+          <button class="b" type="button" id="ac-parse">⚡ Ler tabela colada</button>
+          <button class="b g" type="button" id="ac-clear-it" style="font-size:12px">Limpar itens</button>
+        </div>
+        <span id="ac-pmsg" class="note" style="margin:0"></span>
+      </div>
+      <div id="ac-itens-sum" class="note" style="margin:4px 0 0"></div>
+    </div>
+    <div class="guide-card" style="margin-bottom:10px">
+      <div class="bar" style="justify-content:space-between;margin-bottom:6px">
+        <b>2. Meses com rateio especial (parcelas solo / exceções)</b>
+        <button class="b g" type="button" id="ac-add-m" style="padding:4px 10px;font-size:12px">+ Adicionar mês</button>
+      </div>
+      <div id="ac-meses-list"></div>
+    </div>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin-bottom:12px">
+      Observação / combinação do casal
+      <input id="ac-obs" value="${esc(curA.obs||'')}" placeholder="Ex: Pedro paga 4 parcelas sozinho (set, nov, dez/26 e jan/27; out/26 foi 50/50). Volta a 50/50 em fev/27.">
+    </label>
+    <div class="bar" style="justify-content:space-between;margin:0">
+      ${o.acordo?'<button class="b r" type="button" id="ac-del" style="font-size:12px">Remover acordo</button>':'<span></span>'}
+      <div class="bar" style="margin:0">
+        <button class="b g" type="button" id="ac-cancel">Cancelar</button>
+        <button class="b" type="button" id="ac-save">Salvar acordo ✓</button>
+      </div>
+    </div>
+  </div>`;
+  const close=()=>{qm.hidden=true};
+  qm.querySelector('#ac-x').onclick=close;
+  qm.querySelector('#ac-cancel').onclick=close;
+  qm.onclick=e=>{if(e.target===qm)close()};
+  qm.querySelector('#ac-pag').onchange=renderBody;
+  qm.querySelector('#ac-parse').onclick=()=>{
+    const parsed=parseAcordoText(qm.querySelector('#ac-paste').value);
+    const msg=qm.querySelector('#ac-pmsg');
+    if(!parsed.length){msg.innerHTML='<span class="neg">Nenhuma linha válida encontrada. Use formato Descrição | Valor | Cristian/Pedro.</span>';return}
+    itens=parsed;
+    msg.innerHTML=`<span class="pos">✓ ${parsed.length} itens importados!</span>`;
+    renderBody();
+  };
+  qm.querySelector('#ac-clear-it').onclick=()=>{itens=[];renderBody()};
+  qm.querySelector('#ac-add-m').onclick=()=>{
+    const last=meses.length?meses[meses.length-1].ym:S.settings.base;
+    meses.push({ym:addM(last,1),quem:qm.querySelector('#ac-pag').value||'Pedro',nota:''});
+    renderBody();
+  };
+  qm.querySelector('#ac-del')?.addEventListener('click',()=>{
+    if(!confirm('Remover o acordo e restaurar o rateio padrão em todos os meses?'))return;
+    delete o.acordo;delete o.quemMes;
+    logAudit('Acordo removido',o.nome);
+    qm.hidden=true;save();render();
+  });
+  qm.querySelector('#ac-save').onclick=()=>{
+    const cleanMeses=meses.filter(m=>m.ym).sort((a,b)=>a.ym.localeCompare(b.ym));
+    const qmMap={};
+    cleanMeses.forEach(m=>{qmMap[m.ym]=m.quem});
+    o.acordo={
+      titulo:qm.querySelector('#ac-tit').value.trim()||`Acordo ${o.nome}`,
+      pagadorSolo:qm.querySelector('#ac-pag').value||'Pedro',
+      obs:qm.querySelector('#ac-obs').value.trim(),
+      itens,
+      meses:cleanMeses
+    };
+    o.quemMes=Object.keys(qmMap).length?qmMap:undefined;
+    logAudit('Acordo salvo',`${o.nome} (${itens.length} itens · ${cleanMeses.length} mês(es) no cronograma)`);
+    qm.hidden=true;save();render();
+  };
+  renderBody();
 }
 document.getElementById('fab-add')?.addEventListener('click',()=>openQuickAdd(tab==='fora'?'fora':tab==='cartao'?'estimativa':'cartao'));
 // ---- Sincronização (Supabase) ----

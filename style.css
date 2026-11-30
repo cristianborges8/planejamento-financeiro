@@ -444,6 +444,36 @@ main{padding:22px 26px 94px;max-width:1380px;margin:auto}
   grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
   gap:10px;
 }
+.loan-acordo-box{
+  background:rgba(208,105,120,.08);
+  border:1px solid rgba(208,105,120,.26);
+  border-radius:12px;
+  padding:10px 13px;
+  font-size:12.5px;
+}
+.acordo-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:4px;
+}
+.acordo-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:3px 9px;
+  border-radius:999px;
+  font-size:11.5px;
+  border:1px solid var(--line);
+  background:var(--surface-2);
+  color:var(--text);
+}
+.acordo-chip.done{background:rgba(74,210,149,.14);border-color:rgba(74,210,149,.35);color:var(--pos)}
+.acordo-chip.now{background:rgba(48,91,243,.18);border-color:rgba(48,91,243,.45);color:var(--azure);font-weight:600}
+:root:not([data-theme="dark"]) .acordo-chip.now{color:var(--accent)}
+.acordo-chip.solo{background:rgba(208,105,120,.14);border-color:rgba(208,105,120,.34);color:var(--neg)}
+.acordo-chip.split{opacity:.82}
+.acordo-chip.back{background:rgba(74,210,149,.10);border-style:dashed;border-color:rgba(74,210,149,.38);color:var(--pos)}
 .loan-strip{
   display:flex;
   flex-wrap:wrap;

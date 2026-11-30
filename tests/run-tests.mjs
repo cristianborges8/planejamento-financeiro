@@ -717,5 +717,70 @@ test('12. Importador JSON de contrato de financiamento + Tabela PRICE + Seguro P
   assert.ok(res.htmlFora.includes('loan-opp') && res.htmlFora.includes('Ficha completa do contrato'), 'rFora deve renderizar faixa de oportunidade e ficha do contrato');
 });
 
+test('13. Acordo do Casal (tabela colada + parcelas solo set/nov/dez/jan, out 50/50, volta 50/50 em fev/27) e ordem das seções em Contas & Fixas', () => {
+  const { ctx } = createAppContext();
+  const tsv = [
+    'Entrada\tR$ 6.000,00\tCristian\t\tQuem pagou?\tSUM de Valor',
+    'Despachante\tR$ 600,00\tCristian\t\tCristian\tR$ 8.000,00',
+    'Manutenção A\tR$ 1.400,00\tCristian\t\tPedro\tR$ 2.000,00',
+    'Manutenção B\tR$ 1.200,00\tPedro\t\tTotal geral\tR$ 10.000,00',
+    'Manutenção C\tR$ 800,00\tPedro\t\tTotal para Cada\tR$ 5.000,00',
+    '\t\t\t\tSaldo Devedor\tR$ 3.000,00'
+  ].join('\n');
+  ctx.__tsv = tsv;
+  const res = vm.runInContext(`
+    const itens = parseAcordoText(__tsv);
+    const meses = [
+      { ym: '2026-09', quem: 'Pedro', nota: '1ª solo' },
+      { ym: '2026-10', quem: 'Conjunto', nota: '50/50 (comp. jan/27)' },
+      { ym: '2026-11', quem: 'Pedro', nota: '2ª solo' },
+      { ym: '2026-12', quem: 'Pedro', nota: '3ª solo' },
+      { ym: '2027-01', quem: 'Pedro', nota: '4ª e última solo' }
+    ];
+    const quemMes = Object.fromEntries(meses.map(m => [m.ym, m.quem]));
+    S = mig({
+      cards: [],
+      tx: [],
+      off: [
+        {
+          id: 800, nome: 'Financiamento Carro', quem: 'Conjunto', pagoPor: 'Cristian',
+          kind: 'despesa', valor: 2378.59, venc: 26, inicio: '2026-01', fim: '2029-12',
+          np: 48, cat: 'Transporte', freq: 'mensal', quemMes,
+          acordo: { titulo: 'Acordo Carro', pagadorSolo: 'Pedro', obs: '4 parcelas solo', itens, meses }
+        }
+      ],
+      settings: { base: '2026-12', horizon: 6 }
+    });
+    const stAc = acordoStats(S.off[0], '2026-12');
+    const out26 = monthLiveTotals('2026-10').acerto.offPedroDeve;
+    const dez26 = monthLiveTotals('2026-12').acerto.offPedroDeve;
+    const jan27 = monthLiveTotals('2027-01').acerto.offPedroDeve;
+    const fev27 = monthLiveTotals('2027-02').acerto.offPedroDeve;
+    const fl = flow(false);
+    tab = 'fora';
+    render();
+    const htmlFora = document.getElementById('main').innerHTML;
+    ({ itensLen: itens.length, stAc, out26, dez26, jan27, fev27, flDezP: fl[0].offP.Pedro, flFevP: fl[2].offP.Pedro, htmlFora })
+  `, ctx);
+
+  assert.equal(res.itensLen, 5, 'deve ler 5 itens e ignorar colunas de resumo à direita');
+  approx(res.stAc.sumC, 8000, 'soma Cristian');
+  approx(res.stAc.sumP, 2000, 'soma Pedro');
+  approx(res.stAc.saldoIni, 3000, 'saldo inicial devido por Pedro');
+  assert.equal(res.stAc.soloTotal, 4, '4 parcelas solo no cronograma');
+  assert.equal(res.stAc.voltaNormalYm, '2027-02', 'volta a 50/50 em fev/27');
+  approx(res.out26, 2378.59 / 2, 'out/26 fica 50/50');
+  approx(res.dez26, 2378.59, 'dez/26 cobra 100% Pedro no acerto');
+  approx(res.jan27, 2378.59, 'jan/27 cobra 100% Pedro no acerto');
+  approx(res.fev27, 2378.59 / 2, 'fev/27 volta automaticamente a 50/50');
+  approx(res.flDezP, 2378.59, 'fluxo dez/26 reflete 100% Pedro');
+  approx(res.flFevP, 2378.59 / 2, 'fluxo fev/27 reflete 50% Pedro');
+  // Ordem das seções em Contas & Fixas: Contas Fixas ANTES de Financiamentos
+  const idxFixas = res.htmlFora.indexOf('Contas Fixas &amp; Compromissos');
+  const idxFin = res.htmlFora.indexOf('Acompanhamento de Financiamentos');
+  assert.ok(idxFixas > 0 && idxFin > idxFixas, 'Financiamentos deve aparecer DEPOIS de Contas Fixas & Compromissos');
+  assert.ok(res.htmlFora.includes('acordo-chips') && res.htmlFora.includes('fev/27'), 'card deve exibir linha do tempo do acordo');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
 if (failed > 0) process.exit(1);
