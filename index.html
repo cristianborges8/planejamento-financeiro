@@ -3,20 +3,24 @@
 <head>
 <meta charset="utf-8">
 <title>Planejamento financeiro – Cristian & Pedro</title>
+<meta name="description" content="Central financeira do casal Cristian & Pedro: controle de faturas, acerto mensal via Pix, parcelas futuras e planejamento.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=15">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=16">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<meta name="theme-color" content="#0e6b7c">
+<meta name="theme-color" content="#0B0C10">
 </head>
 <body>
 <header>
   <button id="menu-btn" class="icon-btn" type="button" title="Abrir ou recolher menu lateral" aria-label="Abrir ou recolher menu" aria-expanded="false">☰</button>
-  <h1>Planejamento financeiro</h1>
+  <h1>Cristian &amp; Pedro</h1>
   <div class="view">
     <span class="view-lbl">Visão:</span>
     <select id="view" aria-label="Selecionar visão de gastos">
@@ -30,7 +34,7 @@
     <div id="sync" class="note"></div>
     <div class="hdr-actions">
       <button id="help-btn" class="b g" type="button" title="Como usar o portal — Guia rápido para Cristian & Pedro"><span class="ico">❓</span><span class="lbl"> Guia</span></button>
-      <button id="theme-btn" class="b g" type="button" title="Alternar tema claro/escuro (Alt+T)"><span class="ico">🌙</span><span class="lbl"> Escuro</span></button>
+      <button id="theme-btn" class="b g" type="button" title="Alternar tema claro/escuro (Alt+T)"><span class="ico">☀️</span><span class="lbl"> Claro</span></button>
     </div>
   </div>
 </header>
@@ -38,35 +42,37 @@
 <div class="app-shell">
   <nav id="tabs" aria-label="Seções do portal">
     <div class="nav-drawer-hdr">
-      <b>Menu do Portal</b>
+      <b>Menu</b>
       <button id="nav-close" class="b g" type="button" style="padding:4px 10px;font-size:12px">✕ Fechar</button>
     </div>
     <div id="drawer-user" class="drawer-user" hidden></div>
     <div class="tgrp">
-      <small>Panorama</small>
-      <button data-tab="geral" class="on">📊 Visão geral</button>
-      <button data-tab="mes">💸 Visão mensal</button>
-      <button data-tab="fluxo">💰 Fluxo de caixa</button>
-    </div>
-    <div class="tgrp">
-      <small>Cartão &amp; Contas</small>
-      <button data-tab="cartao">💳 Cartão</button>
-      <button data-tab="lanc">🔎 Lançamentos</button>
+      <small>Dia a dia</small>
+      <button data-tab="mes" class="on">🏠 Resumo do Mês</button>
+      <button data-tab="cartao">💳 Cartões &amp; Parcelas</button>
+      <button data-tab="fora">🧾 Contas &amp; Fixas</button>
       <button data-tab="imp">📥 Importar / Revisar</button>
-      <button data-tab="fora">🧾 Fora do cartão</button>
-      <button data-tab="hist">📈 Histórico</button>
+      <button data-tab="geral">📅 Previsão &amp; Meses</button>
     </div>
     <div class="tgrp">
-      <small>Futuro &amp; Config</small>
-      <button data-tab="metas">🎯 Metas</button>
-      <button data-tab="projetos">🏠 Projetos de Vida</button>
-      <button data-tab="planos">🏦 Planos</button>
-      <button data-tab="cen">🧪 Cenários</button>
-      <button data-tab="irpf">🧾 Dossiê IRPF</button>
-      <button data-tab="prem">⚙️ Premissas</button>
+      <small>Planejamento</small>
+      <button data-tab="fluxo">💰 Fluxo &amp; Patrimônio</button>
+      <button data-tab="projetos">🎯 Projetos de Vida</button>
+      <button data-tab="metas">🛡️ Metas &amp; Reserva</button>
     </div>
+    <details id="nav-more" class="nav-more">
+      <summary>Ferramentas &amp; Avançado</summary>
+      <div class="tgrp">
+        <button data-tab="lanc">🔎 Todos Lançamentos</button>
+        <button data-tab="hist">📈 Histórico &amp; Inflação</button>
+        <button data-tab="planos">🏦 Investimentos &amp; FGTS</button>
+        <button data-tab="cen">🧪 Simuladores</button>
+        <button data-tab="irpf">📑 Dossiê IRPF</button>
+        <button data-tab="prem">⚙️ Configurações</button>
+      </div>
+    </details>
     <div class="nav-drawer-ftr">
-      <button id="drawer-guide-btn" class="b g" type="button" style="width:100%;justify-content:center;font-size:12px;margin-bottom:8px">❓ Guia Rápido de Uso</button>
+      <button id="drawer-guide-btn" class="b g" type="button" style="width:100%;justify-content:center;font-size:12px;margin-bottom:8px">❓ Guia Rápido</button>
       <div id="meta" class="note"></div>
     </div>
   </nav>
@@ -77,10 +83,10 @@
 </div>
 <button id="fab-add" class="fab" type="button" title="Novo lançamento rápido (Alt+N)">+ Lançamento</button>
 <nav id="mob-nav" class="mob-nav" aria-label="Atalhos rápidos no celular">
-  <button type="button" data-mtab="geral" class="on"><span>📊</span><small>Geral</small></button>
-  <button type="button" data-mtab="mes"><span>💸</span><small>Mês/Pix</small></button>
+  <button type="button" data-mtab="mes" class="on"><span>🏠</span><small>Mês</small></button>
+  <button type="button" data-mtab="cartao"><span>💳</span><small>Cartões</small></button>
+  <button type="button" data-mtab="imp"><span>📥</span><small>Importar</small></button>
   <button type="button" data-mtab="fora"><span>🧾</span><small>Contas</small></button>
-  <button type="button" data-mtab="projetos"><span>🎯</span><small>Projetos</small></button>
   <button type="button" id="mob-menu-btn"><span>☰</span><small>Menu</small></button>
 </nav>
 <div id="qmodal" class="qmodal" hidden></div>
@@ -89,6 +95,6 @@
 <script src="config.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="data.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

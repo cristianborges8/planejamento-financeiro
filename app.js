@@ -3,7 +3,7 @@ const KEY='planejamento-financeiro-v1',SNAP_KEY='planejamento-financeiro-snaps-v
 const TIPOS={parcelada:'Parcelada',fixa:'Fixa',assinatura_mensal:'Assinatura mensal',assinatura_anual:'Assinatura anual',variavel:'Variável',ignorar:'Ignorar'};
 const GROUP={parcelada:'parcelas',fixa:'fixas',assinatura_mensal:'assinaturas',assinatura_anual:'assinaturas',variavel:'variaveis'};
 const GLAB={parcelas:'Parcelas',fixas:'Despesas fixas',assinaturas:'Assinaturas',variaveis:'Variáveis / Opcionais'};
-const GCOL={parcelas:'#0e6b7c',fixas:'#f08c00',assinaturas:'#9775fa',variaveis:'#ced4da'};
+const GCOL={parcelas:'#305BF3',fixas:'#6FBAFC',assinaturas:'#D06978',variaveis:'#4E5C75'};
 const PEOPLE=['Cristian','Pedro','Conjunto'];
 const MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const DEFAULT_VAR_ITEMS=[
@@ -95,8 +95,8 @@ const ITCMD_UFS={
   BA:{nome:'Bahia (BA)',teto:0,aliq:'3,5%',regra:'Sem isenção geral por valor para doações em dinheiro'},
   OTHER:{nome:'Outro Estado (UF)',teto:0,aliq:'variável',regra:'Informe abaixo o teto de isenção vigente no seu estado'}
 };
-let S=load(),view='casal',tab='geral',MS=null,charts=[],IMP=null,IMP_BANK=null,rulesOpen=false,currentUser=null,SEL=new Set();
-let geralMode='linhas',showPastMatrix=false,openVarQ=new Set(),openMesDet=new Set(),irpfYear='',waPreviewOpen=false,pixCfgOpen=false;
+let S=load(),view='casal',tab='mes',MS=null,charts=[],IMP=null,IMP_BANK=null,rulesOpen=false,currentUser=null,SEL=new Set();
+let geralMode='tipos',showPastMatrix=false,openVarQ=new Set(),openMesDet=new Set(),irpfYear='',waPreviewOpen=false,pixCfgOpen=false;
 let histMode='faturas',cenMode='cen',inflBaseYr='',inflCompYr='',auditFilter='',auditWho='',bankDefQuem='';
 const F={quem:'',tipo:'',txt:'',fat:null,rev:false,hf:null,rtxt:'',card:''};
 const cur=x=>x.fatura===S.settings.base;
@@ -259,26 +259,26 @@ function compute(n){
 }
 
 const THEME_VARS={
-  light:{'--bg':'#f4f6f8','--surface':'#ffffff','--line':'#e5e8ec','--text':'#16181d','--muted':'#707782','--accent':'#0e6b7c','--accent-soft':'#e3f1f3','--petrol-dark':'#0a4a57','--neg':'#d6336c','--pos':'#2b8a3e','--row-hover':'#f8fafb','--hdr-bg':'rgba(255,255,255,.94)'},
-  dark:{'--bg':'#0f1216','--surface':'#181c22','--line':'#282e38','--text':'#e9edf2','--muted':'#9aa3b0','--accent':'#23a4bc','--accent-soft':'#16343d','--petrol-dark':'#66d1e6','--neg':'#ff6b96','--pos':'#51cf66','--row-hover':'#1f252e','--hdr-bg':'rgba(24,28,34,.94)'}
+  light:{'--bg':'#F1F4F9','--surface':'rgba(255,255,255,.86)','--surface-solid':'#FFFFFF','--surface-2':'#F5F7FC','--line':'rgba(78,92,117,.16)','--text':'#121726','--muted':'#677285','--accent':'#305BF3','--accent-soft':'rgba(48,91,243,.10)','--petrol-dark':'#1E3FA8','--neg':'#C45263','--pos':'#1E8E5A','--row-hover':'rgba(48,91,243,.035)','--hdr-bg':'rgba(241,244,249,.82)'},
+  dark:{'--bg':'#0B0C10','--surface':'rgba(20,24,35,.74)','--surface-solid':'#141823','--surface-2':'#1A202F','--line':'rgba(78,92,117,.28)','--text':'#EFF3FA','--muted':'#9C9C9C','--accent':'#305BF3','--accent-soft':'rgba(48,91,243,.18)','--petrol-dark':'#8CC5FF','--neg':'#D06978','--pos':'#4AD295','--row-hover':'rgba(111,186,252,.055)','--hdr-bg':'rgba(11,12,16,.78)'}
 };
 function applyTheme(t){
-  const mode=t==='dark'?'dark':'light';
+  const mode=t==='light'?'light':'dark';
   document.documentElement.dataset.theme=mode;
   if(document.body)document.body.dataset.theme=mode;
   Object.entries(THEME_VARS[mode]).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   localStorage.setItem('pf-theme',mode);
-  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#0f1216':'#0e6b7c');
+  const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.setAttribute('content',mode==='dark'?'#0B0C10':'#F1F4F9');
   const btn=document.getElementById('theme-btn');if(btn)btn.innerHTML=mode==='dark'?'<span class="ico">☀️</span><span class="lbl"> Claro</span>':'<span class="ico">🌙</span><span class="lbl"> Escuro</span>';
   if(window.Chart){
-    Chart.defaults.font.family='Inter,-apple-system,Segoe UI,sans-serif';
-    Chart.defaults.color=mode==='dark'?'#9aa3b0':'#707782';
-    Chart.defaults.borderColor=mode==='dark'?'#282e38':'#e5e8ec';
+    Chart.defaults.font.family='"Plus Jakarta Sans",Inter,-apple-system,Segoe UI,sans-serif';
+    Chart.defaults.color=mode==='dark'?'#9C9C9C':'#677285';
+    Chart.defaults.borderColor=mode==='dark'?'rgba(78,92,117,.28)':'rgba(78,92,117,.14)';
     Chart.defaults.plugins.legend.labels.usePointStyle=true;
-    Chart.defaults.elements.bar.borderRadius=3;
+    Chart.defaults.elements.bar.borderRadius=5;
   }
 }
-applyTheme(localStorage.getItem('pf-theme')||'light');
+applyTheme(localStorage.getItem('pf-theme')||'dark');
 function destroyCharts(){charts.forEach(c=>c.destroy());charts=[]}
 function captureFocus(m){
   const a=document.activeElement;
@@ -367,7 +367,7 @@ function openGuideModal(){
     <div class="guide-sec">
       <h3>1. A Regra de Ouro (Como as contas são divididas)</h3>
       <div class="guide-grid">
-        <div class="guide-card" style="border-top:3px solid #0e6b7c"><b>🔵 Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
+        <div class="guide-card" style="border-top:3px solid #305BF3"><b>🔵 Individual Cristian (100%)</b>Tudo marcado como <i>Cristian</i> entra 100% na conta do Cristian.</div>
         <div class="guide-card" style="border-top:3px solid #d9480f"><b>🟠 Individual Pedro (100%)</b>Tudo marcado como <i>Pedro</i> (incl. QuintoAndar na fatura) entra 100% na conta do Pedro.</div>
         <div class="guide-card" style="border-top:3px solid #2b8a3e"><b>🟢 Conjunto (Sempre 50% / 50%)</b>Aluguel, carro, mercado e contas <i>Conjunto</i> são divididos exatamente meio a meio.</div>
       </div>
@@ -415,15 +415,20 @@ function render(){
   destroyCharts();
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.querySelectorAll('#mob-nav button[data-mtab]').forEach(b=>b.classList.toggle('on',b.dataset.mtab===tab));
+  const navMore=document.getElementById('nav-more');
+  if(navMore&&['lanc','hist','planos','cen','irpf','prem'].includes(tab))navMore.open=true;
   const m=document.getElementById('main');
   const fc=captureFocus(m),scrolls=[...m.querySelectorAll('.tw')].map(el=>[el.scrollTop,el.scrollLeft]);
   const nr=S.tx.filter(x=>x.rev).length;
   const mt=S.meta||{},fd=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   document.getElementById('meta').textContent=(mt.lastImport?`Última importação: fatura ${lab(mt.lastImport.fatura)} em ${fd(mt.lastImport.at)}`:'Nenhuma importação ainda')+(mt.updatedAt?` · Atualizado em ${fd(mt.updatedAt)}${mt.updatedBy?` por ${mt.updatedBy}`:''}`:'');
-  document.querySelector('[data-tab=imp]').textContent='📥 Importar / Revisar'+(nr?` (${nr})`:'');
+  const impBtn=document.querySelector('[data-tab=imp]');
+  if(impBtn)impBtn.textContent='📥 Importar / Revisar'+(nr?` (${nr})`:'');
+  const mobImp=document.querySelector('#mob-nav [data-mtab=imp] small');
+  if(mobImp)mobImp.textContent=nr?`Import (${nr})`:'Importar';
   updateMobBar();
   const bodyHtml={metas:rMetas,projetos:rProjetos,planos:rPlanos,cen:rCen,fluxo:rFluxo,geral:rGeral,mes:rMes,cartao:rCartao,lanc:rLanc,fora:rFora,irpf:rIrpf,prem:rPrem,imp:rImp,hist:rHist}[tab]();
-  m.innerHTML=(tab==='geral'?welcomeBanner():'')+tabHint(tab)+bodyHtml;
+  m.innerHTML=(tab==='mes'?welcomeBanner():'')+tabHint(tab)+bodyHtml;
   if(tab==='geral')drawGeral();
   if(tab==='fluxo')drawFluxo();
   if(tab==='planos')drawPlanos();
@@ -1070,7 +1075,7 @@ function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
   const wFor=(scope,q)=>scope==='Casal'?1:(q===scope?1:(q==='Conjunto'?0.5:0));
   const scopes=[
     {id:'Casal',tit:'👥 Casal (Total)',renda:recC+recP,gasto:totC+totP,col:'var(--accent)'},
-    {id:'Cristian',tit:'🔵 Cristian',renda:recC,gasto:totC,col:'#0e6b7c'},
+    {id:'Cristian',tit:'🔵 Cristian',renda:recC,gasto:totC,col:'#305BF3'},
     {id:'Pedro',tit:'🟠 Pedro',renda:recP,gasto:totP,col:'#d9480f'}
   ];
   const offVal=o=>frozen?(+o.valor||0):offV(o,ym);
@@ -1178,57 +1183,62 @@ function rMes(){
     </div>`;
   };
 
-  return `<div class="panel">
-    <div class="bar" style="justify-content:space-between;margin-bottom:${frozen||pend?10:12}px">
-      <div class="bar" style="margin:0"><button class="b g" data-mes="${Ms[Math.max(0,i-1)]}">◀</button>
+  const fatTot=sp.Cristian+sp.Pedro+sp.Conjunto;
+  const byCardMap={};
+  rawItems.forEach(x=>{const cid=x.cardId||'principal';byCardMap[cid]=(byCardMap[cid]||0)+x.valor});
+  const cardSub=Object.keys(byCardMap).length>1
+    ? Object.entries(byCardMap).map(([cid,val])=>{const c=getCard(cid);return `${c?c.final||c.nome:cid}: ${brl(val)}`}).join(' · ')
+    : `Cristian ${brl(payC)} · Pedro ${brl(payP)}`;
+  const offTotMes=offDespAll.reduce((a,o)=>a+offAmt(o),0);
+  const sobraMes=(recC+recP)-(totC+totP);
+
+  return `<div class="bar" style="justify-content:space-between;margin-bottom:14px">
+    <div class="bar" style="margin:0">
+      <button class="b g" data-mes="${Ms[Math.max(0,i-1)]}">◀</button>
       <select id="msel">${Ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${lab(m)}${S.extras.closedMonths?.[m]?' 🔒':''}</option>`).join('')}</select>
-      <button class="b g" data-mes="${Ms[Math.min(Ms.length-1,i+1)]}">▶</button><span class="pill-orig" style="margin-left:6px">${lab(ym)} · ${status}</span></div>
-      <div class="bar" style="margin:0">
-        ${frozen?`<button class="b g" data-act="unfreeze-month" data-ym="${ym}">🔓 Reabrir Mês</button>`:`<button class="b" data-act="freeze-month" data-ym="${ym}" title="Congelar cópia definitiva da DRE deste mês">🔒 Encerrar Mês (Congelar DRE)</button>`}
-      </div>
+      <button class="b g" data-mes="${Ms[Math.min(Ms.length-1,i+1)]}">▶</button>
+      <span class="pill-orig">${status}</span>
     </div>
-    ${frozen?`<div class="frozen-banner"><div><b>🔒 Mês Oficialmente Encerrado (DRE Congelada)</b><br><small>Arquivado em ${fdFull(frozen.closedAt)} por <b>${esc(frozen.closedBy||'Local')}</b>. Regras futuras ou alterações nas faturas não alteram estes números.</small></div><span class="pill-orig">Registro definitivo</span></div>`:''}
-    ${pend&&!frozen?`<div class="warn">${pend} lançamentos desta fatura ainda não validados e fora dos números abaixo.</div>`:''}
-    <div class="cards" style="margin-bottom:0">
-      <div class="card"><small>Renda (${vLab})</small><b>${brl(renda)}</b><small class="sub">Cristian: ${brl(recC)} · Pedro: ${brl(recP)}</small></div>
-      <div class="card"><small>Gastos Individuais (100%)</small><b style="font-size:17px">${brl(totIndC+totIndP)}</b><small class="sub">🔵 Cristian: ${brl(totIndC)} · 🟠 Pedro: ${brl(totIndP)}</small></div>
-      <div class="card c-warn"><small>Conjuntas (Total 100% → 50/50)</small><b>${brl(totConj)}</b><small class="sub">${brl(meioConj)} p/ cada (Cartão ${brl(sp.Conjunto)} + Fora ${brl(offConj)})</small></div>
-      <div class="card" style="border-top:3px solid #d9480f"><small>📌 Pix Líquido (${acerto.liquido>=0?'Pedro → Cristian':'Cristian → Pedro'})</small><b>${brl(pixVal)}</b><small class="sub">${acerto.descontos>0?`Bruto ${brl(acerto.bruto)} − Desc. ${brl(acerto.descontos)} · `:''}Custo Pedro: ${brl(totP)}</small>
-        <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
-          <label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" data-paid="fatura" data-ym="${ym}" ${fatOk?'checked':''}><span class="${fatOk?'pos':''}">${fatOk?'Fatura paga ✓':'Fatura aberta'}</span></label>
-          <label class="note" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" data-paid="acerto" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" ${acOk?'checked':''}><span class="${acOk?'pos':''}">${acOk?'Acerto ok ✓':'Acerto pend.'}</span></label>
-        </div>
-        ${pix?`<button type="button" class="pix-pill" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" title="Ver ou editar comprovante Pix registrado">${acOk?'💸':'⚠️'} Pix ${brl(pix.valor)} · ${fmtDateBR(pix.data)}${pix.codigo?' · '+esc(pix.codigo.slice(0,12)):''} ✎</button>`:(acOk?`<button type="button" class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" style="margin-top:6px;padding:3px 9px;font-size:11.5px">+ Registrar dados do Pix (IRPF)</button>`:'')}
-      </div>
+    <div class="bar" style="margin:0">
+      <button class="b g" data-act="go-tab" data-go="imp">📥 Importar fatura</button>
+      ${frozen?`<button class="b g" data-act="unfreeze-month" data-ym="${ym}">🔓 Reabrir</button>`:`<button class="b g" data-act="freeze-month" data-ym="${ym}" title="Congelar cópia definitiva da DRE deste mês">🔒 Encerrar mês</button>`}
     </div>
   </div>
-  ${dueAlertsPanel(ym,false)}
+  ${frozen?`<div class="frozen-banner"><div><b>🔒 Mês Oficialmente Encerrado (DRE Congelada)</b><br><small>Arquivado em ${fdFull(frozen.closedAt)} por <b>${esc(frozen.closedBy||'Local')}</b>.</small></div><span class="pill-orig">Definitivo</span></div>`:''}
+  ${pend&&!frozen?`<div class="warn"><span>⚠️ <b>${pend} lançamento(s)</b> desta fatura ainda aguardam validação e não entram nos totais abaixo.</span><button class="b" data-act="go-tab" data-go="imp" style="padding:5px 11px;font-size:12px">Revisar agora →</button></div>`:''}
 
-  <div class="sec-lbl">Acerto &amp; Ritmo do Mês</div>
-  <div class="panel acerto-card">
-    <div class="acerto-grid">
+  <div class="hero-grid">
+    <div class="hero-acerto">
       <div>
-        <h2 style="margin-bottom:4px">💬 Extrato de Acerto Mensal — WhatsApp &amp; Pix (${lab(ym)})</h2>
-        <div class="note" style="margin-bottom:8px">${pixDir}: <b style="font-size:16px;color:var(--text)">${brl(pixVal)}</b> ${acOk?'<span class="due-badge due-ok">Acerto liquidado ✓</span>':'<span class="due-badge due-soon">Aguardando Pix</span>'}</div>
-        <div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13px;display:grid;gap:4px">
-          <div style="display:flex;justify-content:space-between"><span>(+) Cartão (Indiv. Pedro + 50% Conj.)</span><b>${brl(acerto.cardPedro)}</b></div>
-          <div style="display:flex;justify-content:space-between"><span>(+) Contas pagas por Cristian (Carro / Casa / etc.)</span><b>${brl(acerto.offPedroDeve)}</b></div>
-          ${acerto.descontos>0?`<div style="display:flex;justify-content:space-between;color:var(--pos)"><span>(−) Descontos — pago/descontado p/ Pedro (${acerto.subItems.map(x=>esc(x.nome)).join(', ')})</span><b>−${brl(acerto.descontos)}</b></div>`:''}
-          <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:5px;margin-top:2px"><b>(=) Valor líquido do Pix</b><b style="font-size:14.5px">${brl(pixVal)}</b></div>
-          ${acerto.diretoPedroItems.length?`<div class="note" style="margin-top:2px">ℹ️ Pago direto pelo Pedro (não entra no Pix): ${acerto.diretoPedroItems.map(x=>`${esc(x.nome)} (${brl(x.valor)})`).join(' · ')}</div>`:''}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <small style="color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Acerto do Mês · ${lab(ym)}</small>
+          ${acOk?'<span class="due-badge due-ok">Acerto liquidado ✓</span>':'<span class="due-badge due-soon">Aguardando Pix</span>'}
         </div>
-        <div class="acerto-actions">
-          <button class="b wa" id="btn-copy-wa" data-act="copy-wa">📲 Copiar mensagem WhatsApp</button>
-          <button class="b g" data-act="tog-wa-preview">${waPreviewOpen?'Ocultar prévia':'👁 Ver prévia'}</button>
-          ${pixCfg.chave&&acerto.liquido>0?`<button class="b g" id="btn-copy-pix-key" data-act="copy-pix-key">🔑 Copiar Chave Pix</button>
-          <button class="b" id="btn-copy-pix-emv" data-act="copy-pix-emv" data-ym="${ym}" data-val="${pixVal.toFixed(2)}">💠 Pix Copia e Cola (${brl(pixVal)})</button>`:''}
-          <button class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">${pix?'✎ Editar Pix':'💸 Registrar Pix'}</button>
-          <button class="b g" data-act="tog-pix-cfg">${pixCfgOpen?'Fechar config. Pix':'⚙️ Configurar Pix'}</button>
+        <div class="hero-amount">${brl(pixVal)}</div>
+        <div class="note" style="margin:0 0 12px">${pixDir}</div>
+        <div class="hero-breakdown">
+          <div class="hero-breakdown-row"><span>(+) Cartão (Indiv. Pedro + 50% Conj.)</span><b>${brl(acerto.cardPedro)}</b></div>
+          <div class="hero-breakdown-row"><span>(+) Contas pagas por Cristian (Carro / Casa)</span><b>${brl(acerto.offPedroDeve)}</b></div>
+          ${acerto.descontos>0?`<div class="hero-breakdown-row pos"><span>(−) Descontos (${acerto.subItems.map(x=>esc(x.nome)).join(', ')})</span><b>−${brl(acerto.descontos)}</b></div>`:''}
+          <div class="hero-breakdown-row total"><span>(=) Valor líquido do Pix</span><span>${brl(pixVal)}</span></div>
+          ${acerto.diretoPedroItems.length?`<div class="note" style="margin:2px 0 0">ℹ️ Pago direto pelo Pedro (fora do Pix): ${acerto.diretoPedroItems.map(x=>`${esc(x.nome)} ${brl(x.valor)}`).join(' · ')}</div>`:''}
         </div>
-        ${waPreviewOpen?`<textarea id="wa-txt" class="wa-preview" readonly>${esc(waMsg)}</textarea>`:`<textarea id="wa-txt" hidden>${esc(waMsg)}</textarea>`}
       </div>
       <div>
-        ${pixCfgOpen||!pixCfg.chave?`<div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <label class="note" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" data-paid="fatura" data-ym="${ym}" ${fatOk?'checked':''}><span class="${fatOk?'pos':''}">${fatOk?'Fatura paga ✓':'Marcar fatura paga'}</span></label>
+          <label class="note" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0"><input type="checkbox" data-paid="acerto" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}" ${acOk?'checked':''}><span class="${acOk?'pos':''}">${acOk?'Acerto ok ✓':'Marcar acerto ok'}</span></label>
+          ${pix?`<button type="button" class="pix-pill" style="margin:0" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">💸 Pix ${brl(pix.valor)} · ${fmtDateBR(pix.data)} ✎</button>`:''}
+        </div>
+        <div class="acerto-actions" style="margin-top:0">
+          <button class="b wa" id="btn-copy-wa" data-act="copy-wa">📲 WhatsApp</button>
+          ${pixCfg.chave&&acerto.liquido>0?`<button class="b" id="btn-copy-pix-emv" data-act="copy-pix-emv" data-ym="${ym}" data-val="${pixVal.toFixed(2)}">💠 Pix Copia e Cola</button>`:''}
+          <button class="b g" data-act="edit-pix" data-ym="${ym}" data-calc="${pixVal.toFixed(2)}" data-card="${acerto.cardPedro.toFixed(2)}" data-off="${(acerto.offPedroDeve-acerto.descontos).toFixed(2)}">${pix?'✎ Editar Pix':'💸 Registrar Pix'}</button>
+          <button class="b g" data-act="tog-wa-preview">${waPreviewOpen?'Ocultar prévia':'👁 Prévia'}</button>
+          <button class="b g" data-act="tog-pix-cfg">${pixCfgOpen?'Fechar chave':'⚙️ Chave Pix'}</button>
+        </div>
+        ${waPreviewOpen?`<textarea id="wa-txt" class="wa-preview" readonly>${esc(waMsg)}</textarea>`:`<textarea id="wa-txt" hidden>${esc(waMsg)}</textarea>`}
+        ${pixCfgOpen?`<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:10px">
           <b style="font-size:12.5px;display:block;margin-bottom:6px">🔑 Chave Pix para acerto (${esc(pixCfg.titular||'Cristian')})</b>
           <div style="display:grid;gap:6px">
             <input data-pixcfg="chave" value="${esc(pixCfg.chave||'')}" placeholder="CPF, e-mail, celular (+55...) ou chave aleatória" style="width:100%;text-align:left">
@@ -1237,65 +1247,91 @@ function rMes(){
               <input data-pixcfg="cidade" value="${esc(pixCfg.cidade||'SAO PAULO')}" placeholder="Cidade (sem acento)" style="width:100%;text-align:left">
             </div>
           </div>
-          <div class="note" style="margin-top:6px">Com a chave salva, o botão <b>Pix Copia e Cola</b> gera o código EMV oficial já no valor líquido de ${brl(pixVal)}.</div>
-        </div>`:`<div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px">
-          <div class="note" style="margin-bottom:4px"><b>Chave Pix configurada (${esc(pixCfg.titular||'Cristian')}):</b></div>
-          <code style="font-size:13px;word-break:break-all">${esc(pixCfg.chave)}</code>
-          <div class="note" style="margin-top:6px">Cidade BR Code: ${esc(pixCfg.cidade||'SAO PAULO')} · Valor do QR/EMV: <b>${brl(pixVal)}</b></div>
-        </div>`}
+        </div>`:''}
+      </div>
+    </div>
+
+    <div class="hero-kpis">
+      <div class="card">
+        <small>Faturas no mês</small>
+        <b>${brl(fatTot)}</b>
+        <small class="sub">${cardSub}</small>
+      </div>
+      <div class="card">
+        <small>Contas fora do cartão</small>
+        <b>${brl(offTotMes)}</b>
+        <small class="sub">${nPaid}/${offDesp.length} pagas · Conjuntas ${brl(offConj)}</small>
+      </div>
+      <div class="card">
+        <small>Renda (${vLab})</small>
+        <b>${brl(renda)}</b>
+        <small class="sub">Cristian ${brl(recC)} · Pedro ${brl(recP)}</small>
+      </div>
+      <div class="card ${sobraMes>=0?'c-pos':'c-neg'}">
+        <small>Sobra prevista do casal</small>
+        <b>${brl(sobraMes)}</b>
+        <small class="sub">C: ${brl(recC-totC)} · P: ${brl(recP-totP)}</small>
       </div>
     </div>
   </div>
-  ${burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen)}
 
-  <div class="sec-lbl">Fechamento &amp; Checklist de Contas</div>
-  <div class="panel">
-    <h2>Quadro Resumo de Fechamento em ${lab(ym)}</h2>
-    <div class="tw"><table>
-      <thead>
-        <tr>
-          <th class="l">Pessoa</th>
-          <th class="bl">1. Cartão Indiv. (100%)</th><th>+ 50% Cartão Conj.</th><th class="col-sum">= Paga Fatura</th>
-          <th class="bl">2. Fora Indiv. (100%)</th><th>+ 50% Fora Conj.</th><th class="col-sum">= Paga Fora</th>
-          <th class="bl col-sum">TOTAL DESPESAS</th><th>Renda no Mês</th><th>Sobra / Falta</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td class="l"><span class="tag t-Cristian">Cristian</span></td>
-          <td class="bl">${num(sp.Cristian)}</td><td>${num(sp.Conjunto*0.5)}</td><td class="col-c">${num(payC)}</td>
-          <td class="bl">${num(offIndC)}</td><td>${num(offConj*0.5)}</td><td class="col-c">${num(offsC)}</td>
-          <td class="bl col-c">${num(totC)}</td><td>${num(recC)}</td><td class="${cls(recC-totC)}"><b>${num(recC-totC)}</b></td>
-        </tr>
-        <tr>
-          <td class="l"><span class="tag t-Pedro">Pedro</span></td>
-          <td class="bl">${num(sp.Pedro)}</td><td>${num(sp.Conjunto*0.5)}</td><td class="col-p">${num(payP)}</td>
-          <td class="bl">${num(offIndP)}</td><td>${num(offConj*0.5)}</td><td class="col-p">${num(offsP)}</td>
-          <td class="bl col-p">${num(totP)}</td><td>${num(recP)}</td><td class="${cls(recP-totP)}"><b>${num(recP-totP)}</b></td>
-        </tr>
-        <tr class="tot">
-          <td class="l">CASAL (Soma Total)</td>
-          <td class="bl">${num(sp.Cristian+sp.Pedro)}</td><td>${num(sp.Conjunto)}</td><td>${num(payC+payP)}</td>
-          <td class="bl">${num(offIndC+offIndP)}</td><td>${num(offConj)}</td><td>${num(offsC+offsP)}</td>
-          <td class="bl">${num(totC+totP)}</td><td>${num(recC+recP)}</td><td class="${cls((recC+recP)-(totC+totP))}">${num((recC+recP)-(totC+totP))}</td>
-        </tr>
-      </tbody>
-    </table></div>
-  </div>
+  ${dueAlertsPanel(ym,false)}
 
   <div class="panel">
-    <h2>Checklist de pagamentos Fora do Cartão (${lab(ym)}) <span class="note">· ${nPaid}/${offDesp.length} pagas</span></h2>
-    <div class="tw"><table><tr><th class="l">Pago</th><th class="l">Item</th><th>Venc.</th><th>Valor</th></tr>${off.map(o=>{const ok=isPaid(ym,o.id),ds=dueStatus(o,ym);return `<tr style="${ok?'opacity:.65':''}"><td class="l">${o.kind==='receita'?'<span class="pos">✓</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small>(${o.quem}${o.quem==='Conjunto'?' · 50/50':''})</small></td><td>${o.venc?(ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:'dia '+o.venc):'–'}</td><td class="${o.kind==='receita'?'pos':'neg'}">${o.kind==='receita'?'+':'-'}${num(offAmt(o)*weight(o.quem))}</td></tr>`}).join('')}</table></div>
+    <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">🧾 Contas do Mês (${lab(ym)}) <span class="note">· ${nPaid}/${offDesp.length} pagas</span></h2>
+      <button class="b g" data-act="go-tab" data-go="fora" style="padding:5px 10px;font-size:12px">Gerenciar contas →</button>
+    </div>
+    ${off.length?`<div class="tw"><table><tr><th class="l">Pago</th><th class="l">Item</th><th>Venc.</th><th>Valor</th></tr>${off.map(o=>{const ok=isPaid(ym,o.id),ds=dueStatus(o,ym),pTag=(o.pagoPor||'Cristian')!=='Cristian'?` · pago p/ ${o.pagoPor==='Proprio'?'cada um':o.pagoPor}`:'';return `<tr style="${ok?'opacity:.6':''}"><td class="l">${o.kind==='receita'?'<span class="pos">✓</span>':`<input type="checkbox" data-paid="${o.id}" data-ym="${ym}" ${ok?'checked':''}>`}</td><td class="l">${esc(o.nome)} <small class="note">(${o.quem}${o.quem==='Conjunto'?' · 50/50':''}${esc(pTag)})</small></td><td>${o.venc?(ds&&!ok&&ds.urgent?`<span class="due-badge ${ds.cls}">${ds.label}</span>`:'dia '+o.venc):'–'}</td><td class="${o.kind==='receita'?'pos':'neg'}">${o.kind==='receita'?'+':'-'}${num(offAmt(o)*weight(o.quem))}</td></tr>`}).join('')}</table></div>`:'<div class="note">Nenhuma conta fora do cartão ativa neste mês.</div>'}
   </div>
 
-  <div class="sec-lbl">Detalhamento Opcional (por Pessoa &amp; Categoria)</div>
+  <div class="sec-lbl">Análises e Detalhamento (clique para abrir)</div>
+  <details class="acc">
+    <summary><span>📊 Quadro resumo completo (Cristian × Pedro × Casal)</span></summary>
+    <div class="acc-body">
+      <div class="tw"><table>
+        <thead>
+          <tr>
+            <th class="l">Pessoa</th>
+            <th class="bl">Cartão Indiv.</th><th>+ 50% Conj.</th><th class="col-sum">= Fatura</th>
+            <th class="bl">Fora Indiv.</th><th>+ 50% Conj.</th><th class="col-sum">= Fora</th>
+            <th class="bl col-sum">Total Desp.</th><th>Renda</th><th>Sobra / Falta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="l"><span class="tag t-Cristian">Cristian</span></td>
+            <td class="bl">${num(sp.Cristian)}</td><td>${num(sp.Conjunto*0.5)}</td><td class="col-c">${num(payC)}</td>
+            <td class="bl">${num(offIndC)}</td><td>${num(offConj*0.5)}</td><td class="col-c">${num(offsC)}</td>
+            <td class="bl col-c">${num(totC)}</td><td>${num(recC)}</td><td class="${cls(recC-totC)}"><b>${num(recC-totC)}</b></td>
+          </tr>
+          <tr>
+            <td class="l"><span class="tag t-Pedro">Pedro</span></td>
+            <td class="bl">${num(sp.Pedro)}</td><td>${num(sp.Conjunto*0.5)}</td><td class="col-p">${num(payP)}</td>
+            <td class="bl">${num(offIndP)}</td><td>${num(offConj*0.5)}</td><td class="col-p">${num(offsP)}</td>
+            <td class="bl col-p">${num(totP)}</td><td>${num(recP)}</td><td class="${cls(recP-totP)}"><b>${num(recP-totP)}</b></td>
+          </tr>
+          <tr class="tot">
+            <td class="l">CASAL</td>
+            <td class="bl">${num(sp.Cristian+sp.Pedro)}</td><td>${num(sp.Conjunto)}</td><td>${num(payC+payP)}</td>
+            <td class="bl">${num(offIndC+offIndP)}</td><td>${num(offConj)}</td><td>${num(offsC+offsP)}</td>
+            <td class="bl">${num(totC+totP)}</td><td>${num(recC+recP)}</td><td class="${cls((recC+recP)-(totC+totP))}">${num((recC+recP)-(totC+totP))}</td>
+          </tr>
+        </tbody>
+      </table></div>
+    </div>
+  </details>
+  <details class="acc">
+    <summary><span>⚡ Ritmo de gastos diário (Burn-rate de ${lab(ym)})</span></summary>
+    <div class="acc-body">${burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen)}</div>
+  </details>
   <details class="acc">
     <summary><span>🔍 Itens que compõem o mês por Pessoa (Cristian, Pedro &amp; Conjunto 50/50)</span></summary>
     <div class="acc-body">
       <div class="row">
-        ${buildPersonPanel('Cristian','🔵 1. Individuais — Cristian (100%)','sub-c',false)}
-        ${buildPersonPanel('Pedro','🟠 2. Individuais — Pedro (100%)','sub-p',false)}
-        ${buildPersonPanel('Conjunto','🟢 3. Conjuntos — Divididos 50/50','sub-j',true)}
+        ${buildPersonPanel('Cristian','🔵 Individuais — Cristian (100%)','sub-c',false)}
+        ${buildPersonPanel('Pedro','🟠 Individuais — Pedro (100%)','sub-p',false)}
+        ${buildPersonPanel('Conjunto','🟢 Conjuntos — Divididos 50/50','sub-j',true)}
       </div>
     </div>
   </details>
@@ -1406,12 +1442,12 @@ function rFluxo(){
 function drawFluxo(){
   const R=flow(),L=R.map(r=>lab(r.ym)),tip={plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}};
   charts.push(new Chart(document.getElementById('cf1'),{data:{labels:L,datasets:[
-    {type:'bar',stack:'i',label:'Renda Cristian',data:R.map(r=>r.inc.Cristian),backgroundColor:'#0e6b7c'},
+    {type:'bar',stack:'i',label:'Renda Cristian',data:R.map(r=>r.inc.Cristian),backgroundColor:'#305BF3'},
     {type:'bar',stack:'i',label:'Renda Pedro',data:R.map(r=>r.inc.Pedro),backgroundColor:'#f08c00'},
-    {type:'line',label:'Saídas (cartão + fora)',data:R.map(r=>r.cartao+r.fora),borderColor:'#d6336c',pointRadius:0,tension:.2}]},
+    {type:'line',label:'Saídas (cartão + fora)',data:R.map(r=>r.cartao+r.fora),borderColor:'#D06978',pointRadius:0,tension:.2}]},
     options:{scales:{x:{stacked:true},y:{stacked:true}},...tip}}));
   charts.push(new Chart(document.getElementById('cf2'),{type:'line',data:{labels:L,datasets:[
-    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#0e6b7c',pointRadius:0,tension:.2},
+    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#305BF3',pointRadius:0,tension:.2},
     {label:'FGTS Cristian',data:R.map(r=>r.fg.Cristian),borderColor:'#9775fa',pointRadius:0,tension:.2},
     {label:'FGTS Pedro',data:R.map(r=>r.fg.Pedro),borderColor:'#f08c00',pointRadius:0,tension:.2},
     {label:'FGTS total',data:R.map(r=>r.fgT),borderColor:'#2b8a3e',borderDash:[5,4],pointRadius:0,tension:.2}]},options:tip}));
@@ -1489,10 +1525,10 @@ function rPlanos(){
 function drawPlanos(){
   const R=plans(),c=document.getElementById('cp');if(!c)return;
   charts.push(new Chart(c,{type:'line',data:{labels:R.map(r=>lab(r.ym)),datasets:[
-    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#0e6b7c',pointRadius:0,tension:.2},
+    {label:'Saldo em conta',data:R.map(r=>r.saldo),borderColor:'#305BF3',pointRadius:0,tension:.2},
     {label:'Reserva',data:R.map(r=>r.res),borderColor:'#f08c00',pointRadius:0,tension:.2},
     {label:'Investimentos',data:R.map(r=>r.invT),borderColor:'#9775fa',pointRadius:0,tension:.2},
-    {label:'Projetos de Vida',data:R.map(r=>r.projT),borderColor:'#d6336c',pointRadius:0,tension:.2},
+    {label:'Projetos de Vida',data:R.map(r=>r.projT),borderColor:'#D06978',pointRadius:0,tension:.2},
     {label:'FGTS',data:R.map(r=>r.fgT),borderColor:'#2b8a3e',pointRadius:0,tension:.2},
     {label:'Patrimônio',data:R.map(r=>r.patr),borderColor:'#16181d',borderDash:[5,4],pointRadius:0,tension:.2}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
@@ -1566,7 +1602,7 @@ function rProjetos(){
   </div>
   ${projs.length?`<div class="proj-grid">${sims.map(({p,s})=>{
     const md=metaDefs[p.tipo]||metaDefs.outro;
-    const barCol=p.tipo==='carro'?'#f08c00':p.tipo==='viagem'?'#9775fa':p.tipo==='outro'?'#2b8a3e':'#0e6b7c';
+    const barCol=p.tipo==='carro'?'#f08c00':p.tipo==='viagem'?'#9775fa':p.tipo==='outro'?'#2b8a3e':'#305BF3';
     const etaTxt=p.meta<=0?'Defina um valor de meta/entrada para calcular o prazo.':
       s.etaMonths===0?'<b class="pos">✅ Meta já atingida hoje com saldo + FGTS!</b>':
       s.etaYm?`🎯 Previsão de atingir 100%: <b>${lab(s.etaYm)}</b> (${s.etaMonths} mês${s.etaMonths>1?'es':''})`:
@@ -1795,7 +1831,7 @@ function drawFire(){
   const sim=fireSim(S.extras.fire||{}),c=document.getElementById('c-fire');if(!c)return;
   const baseYr=+S.settings.base.slice(0,4);
   charts.push(new Chart(c,{type:'line',data:{labels:sim.pts.map(p=>String(baseYr+p.yr)),datasets:[
-    {label:'Patrimônio Projetado (R$ real)',data:sim.pts.map(p=>+p.patr.toFixed(0)),borderColor:'#0e6b7c',backgroundColor:'rgba(14,107,124,.12)',fill:true,borderWidth:3,pointRadius:2,tension:.2},
+    {label:'Patrimônio Projetado (R$ real)',data:sim.pts.map(p=>+p.patr.toFixed(0)),borderColor:'#305BF3',backgroundColor:'rgba(14,107,124,.12)',fill:true,borderWidth:3,pointRadius:2,tension:.2},
     {label:'Meta FIRE',data:sim.pts.map(()=>+sim.target.toFixed(0)),borderColor:'#2b8a3e',borderDash:[6,4],pointRadius:0}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
@@ -1825,60 +1861,108 @@ function drawCen(){
   const B=flow(),Sc=scenario(),c=document.getElementById('cc');if(!c)return;
   charts.push(new Chart(c,{type:'line',data:{labels:B.map(r=>lab(r.ym)),datasets:[
     {label:'Base',data:B.map(r=>r.saldo),borderColor:'#80868f',pointRadius:0,tension:.2},
-    {label:'Cenário',data:Sc.map(r=>r.saldo),borderColor:'#0e6b7c',borderWidth:3,pointRadius:0,tension:.2}]},
+    {label:'Cenário',data:Sc.map(r=>r.saldo),borderColor:'#305BF3',borderWidth:3,pointRadius:0,tension:.2}]},
     options:{plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
 
 function rCartao(){
-  const Ms=months(),cats=[...new Set([...OCATS,...S.tx.map(x=>x.cat)])].filter(Boolean).sort();
+  const Ms=months(),base=S.settings.base,cats=[...new Set([...OCATS,...S.tx.map(x=>x.cat)])].filter(Boolean).sort();
+  const baseItems=monthItems(base,false);
+  const cardsList=(S.cards&&S.cards.length)?S.cards:[{id:'',nome:'Cartão Principal',final:'',status:'ativo'}];
+  const ironCardsHtml=`<div class="bar" style="justify-content:space-between;margin-bottom:12px">
+    <div class="bar" style="margin:0">
+      <button class="b" data-act="go-tab" data-go="imp">📥 Importar Fatura (.xlsx)</button>
+      <button class="b g" data-act="go-tab" data-go="lanc">🔎 Ver todos lançamentos</button>
+    </div>
+    <span class="note">Clique em um cartão para filtrar os lançamentos dele</span>
+  </div>
+  <div class="iron-grid">
+    ${cardsList.map(c=>{
+      const match=x=>!c.id?true:(x.cardId===c.id||(!x.cardId&&cardsList.length===1));
+      const curTot=baseItems.filter(match).reduce((a,i)=>a+i.valor*weight(i.quem),0);
+      const parcTx=S.tx.filter(x=>live(x)&&x.tipo==='parcelada'&&match(x));
+      let futTot=0,maxEnd='';
+      parcTx.forEach(x=>{
+        Ms.slice(1).forEach((ym,idx)=>{
+          const v=txAmount(x,idx+1)*weight(x.quem);
+          if(v){futTot+=v;if(!maxEnd||ym>maxEnd)maxEnd=ym}
+        });
+      });
+      const nParcAtivas=parcTx.filter(x=>txAmount(x,0)!==0).length;
+      const isClosed=c.status==='encerrado';
+      return `<div class="iron-card ${isClosed?'closed':''}" data-act="open-card" data-cid="${esc(c.id)}" title="Abrir lançamentos deste cartão">
+        <div class="iron-top">
+          <div>
+            <div class="iron-name">${esc(c.nome)}</div>
+            <div class="iron-digits">${c.final?`•••• ${esc(c.final)}`:'Cartão principal'}</div>
+          </div>
+          <span class="iron-pill">${isClosed?'Encerrado · só parcelas':'Ativo'}</span>
+        </div>
+        <div class="iron-mid">
+          <small>Fatura ${lab(base)}</small>
+          <b>${brl(curTot)}</b>
+        </div>
+        <div class="iron-ftr">
+          <span>${nParcAtivas} parcelamento(s) ativo(s)</span>
+          <span>${futTot>0?`Restante: <b>${brl(futTot)}</b>${maxEnd?` (até ${lab(maxEnd)})`:''}`:'Sem parcelas futuras ✓'}</span>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+
   const groups=['parcelas','fixas','assinaturas'];
   const sections=groups.map(g=>{
     const items=S.tx.filter(x=>GROUP[x.tipo]===g&&live(x)).map(x=>({x,vals:Ms.map((_,k)=>txAmount(x,k)*weight(x.quem))})).filter(i=>i.vals.some(v=>v));
     items.sort((a,b)=>b.vals[1]-a.vals[1]||b.vals[0]-a.vals[0]);
     const tot=Ms.map((_,k)=>items.reduce((a,i)=>a+i.vals[k],0));
     return `<tr class="sec"><td colspan="${Ms.length+3}">${GLAB[g]}</td></tr>`+
-      items.map(i=>`<tr><td class="l">${esc(i.x.desc.slice(0,42))}${i.x.tipo==='parcelada'?` <small>(${i.x.cur}/${i.x.tot})</small>`:''}</td><td class="l"><span class="tag t-${i.x.quem}">${i.x.quem}${i.x.quem==='Conjunto'?' (50/50)':''}</span></td><td class="l">${i.x.fim?lab(i.x.fim):''}</td>${i.vals.map(v=>`<td>${v?num(v):''}</td>`).join('')}</tr>`).join('')+
+      items.map(i=>`<tr><td class="l">${esc(i.x.desc.slice(0,42))}${i.x.tipo==='parcelada'?` <small>(${i.x.cur}/${i.x.tot})</small>`:''}${i.x.cardId?` <small class="note">· ${esc(i.x.cardId)}</small>`:''}</td><td class="l"><span class="tag t-${i.x.quem}">${i.x.quem}${i.x.quem==='Conjunto'?' (50/50)':''}</span></td><td class="l">${i.x.fim?lab(i.x.fim):''}</td>${i.vals.map(v=>`<td>${v?num(v):''}</td>`).join('')}</tr>`).join('')+
       `<tr class="tot"><td class="l">Total ${GLAB[g]}</td><td></td><td></td>${tot.map(v=>`<td>${num(v)}</td>`).join('')}</tr>`;
   }).join('');
   const comp=Ms.map((_,k)=>S.tx.reduce((a,x)=>a+txAmount(x,k)*weight(x.quem),0));
   const vList=S.settings.varItems||[];
+  const vActiveN=vList.filter(v=>v.ativo&&v.valor>0).length;
   const vRows=vList.filter(v=>v.ativo&&v.valor>0).map(v=>({v,vals:Ms.map((ym,k)=>k===0?0:(S.settings.includeVar&&vItemActive(v,ym)?v.valor*weight(v.quem):0))})).filter(r=>r.vals.some(x=>x));
   const realVar0=PEOPLE.reduce((a,q)=>a+varAt(q,0)*weight(q),0);
   const vt=Ms.map((_,k)=>k===0?realVar0:vRows.reduce((a,r)=>a+r.vals[k],0));
   const s=S.settings;
   const presets=[['Gasolina','Transporte'],['Alimentação fora','Alimentação'],['Mercado','Mercado'],['Delivery / iFood','Alimentação'],['Farmácia','Saúde'],['Lazer','Lazer']];
-  const varPanel=`<div class="panel"><div class="bar" style="justify-content:space-between;margin-bottom:8px">
-    <h2 style="margin:0">Estimativas de gastos futuros (opcionais)</h2>
-    <label class="note"><input type="checkbox" data-s="includeVar" ${s.includeVar?'checked':''}> Ativar estimativas nos meses futuros</label>
-  </div>
-  <div class="note" style="margin-bottom:8px">Por padrão, futuros exibem apenas compromissos programados. Adicione estimativas opcionais abaixo (Individual ou Conjunto 50/50):</div>
-  <div class="bar">
-    ${presets.map(([n,c])=>`<button class="b g" data-act="add-vitem" data-nome="${n}" data-cat="${c}">+ ${n}</button>`).join('')}
-    <button class="b" data-act="add-vitem" data-nome="Nova estimativa" data-cat="Outros">+ Outra estimativa</button>
-  </div>
-  <datalist id="vcats">${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</datalist>
-  ${vList.length?`<div class="tw"><table><tr><th class="l">Descrição da estimativa</th><th class="l">Ativo</th><th class="l">Quem (Indiv. ou 50/50)</th><th class="l">Categoria</th><th>Valor mensal (R$)</th><th class="l">Início</th><th class="l">Até (mês)</th><th></th></tr>
-  ${vList.map(v=>`<tr data-vid="${v.id}">
-    <td class="l"><input class="d" data-vf="nome" value="${esc(v.nome)}"></td>
-    <td class="l"><input type="checkbox" data-vf="ativo" ${v.ativo?'checked':''}></td>
-    <td class="l"><select data-vf="quem">${quemOpts(v.quem)}</select></td>
-    <td class="l"><input list="vcats" data-vf="cat" value="${esc(v.cat||'')}"></td>
-    <td><input type="number" step="0.01" data-vf="valor" value="${v.valor||0}"></td>
-    <td class="l"><input type="month" data-vf="inicio" value="${v.inicio||addM(s.base,1)}"></td>
-    <td class="l"><input type="month" data-vf="fim" value="${v.fim||''}"></td>
-    <td><button class="b r" data-act="del-vitem" title="Excluir estimativa">×</button></td>
-  </tr>`).join('')}</table></div>`:`<div class="note">Nenhuma estimativa manual adicionada. Somente parcelas, despesas fixas e assinaturas estão sendo projetadas.</div>`}</div>`;
-  return varPanel+`<div class="sec-lbl">Compromissos &amp; Projeção Mensal</div>
-  <div class="panel"><h2>Cartão – visão: ${esc(document.getElementById('view').selectedOptions[0].text)}</h2>
-  <div class="note">Mês atual (${lab(Ms[0])}) mostra os lançamentos reais; meses seguintes mostram parcelas, fixas, assinaturas e estimativas ativas.</div>
+  const varPanel=`<details class="acc" ${vActiveN?'open':''}>
+    <summary><span>📌 Estimativas de gastos variáveis futuros (${vActiveN} ativa(s))</span></summary>
+    <div class="acc-body">
+      <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+        <span class="note" style="margin:0">Opcional: adicione uma previsão mensal para gastos variáveis (Gasolina, Mercado, Delivery…) nos próximos meses.</span>
+        <label class="note" style="margin:0"><input type="checkbox" data-s="includeVar" ${s.includeVar?'checked':''}> Incluir nas projeções</label>
+      </div>
+      <div class="bar">
+        ${presets.map(([n,c])=>`<button class="b g" data-act="add-vitem" data-nome="${n}" data-cat="${c}">+ ${n}</button>`).join('')}
+        <button class="b" data-act="add-vitem" data-nome="Nova estimativa" data-cat="Outros">+ Outra</button>
+      </div>
+      <datalist id="vcats">${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</datalist>
+      ${vList.length?`<div class="tw"><table><tr><th class="l">Descrição</th><th class="l">Ativo</th><th class="l">Quem</th><th class="l">Categoria</th><th>Valor/mês</th><th class="l">Início</th><th class="l">Até</th><th></th></tr>
+      ${vList.map(v=>`<tr data-vid="${v.id}">
+        <td class="l"><input class="d" data-vf="nome" value="${esc(v.nome)}"></td>
+        <td class="l"><input type="checkbox" data-vf="ativo" ${v.ativo?'checked':''}></td>
+        <td class="l"><select data-vf="quem">${quemOpts(v.quem)}</select></td>
+        <td class="l"><input list="vcats" data-vf="cat" value="${esc(v.cat||'')}"></td>
+        <td><input type="number" step="0.01" data-vf="valor" value="${v.valor||0}"></td>
+        <td class="l"><input type="month" data-vf="inicio" value="${v.inicio||addM(s.base,1)}"></td>
+        <td class="l"><input type="month" data-vf="fim" value="${v.fim||''}"></td>
+        <td><button class="b r" data-act="del-vitem" title="Excluir estimativa">×</button></td>
+      </tr>`).join('')}</table></div>`:`<div class="note">Nenhuma estimativa manual adicionada. Somente parcelas, despesas fixas e assinaturas estão sendo projetadas.</div>`}
+    </div>
+  </details>`;
+  return ironCardsHtml+`<div class="sec-lbl">Parcelas Futuras &amp; Compromissos Programados</div>
+  <div class="panel"><h2>Projeção dos Cartões – ${esc(document.getElementById('view').selectedOptions[0].text)}</h2>
+  <div class="note">Mês atual (${lab(Ms[0])}) mostra os lançamentos reais; meses seguintes projetam parcelas (inclusive de cartões encerrados), fixas, assinaturas e estimativas ativas.</div>
   <div class="tw"><table><tr><th class="l">Item</th><th class="l">Quem</th><th class="l">Até</th>${Ms.map(m=>`<th>${lab(m)}</th>`).join('')}</tr>
   ${sections}
   <tr class="tot"><td class="l">PROGRAMADO NO CARTÃO (parcelas + fixas + assinaturas)</td><td></td><td></td>${comp.map(v=>`<td>${num(v)}</td>`).join('')}</tr>
   <tr class="sec"><td colspan="${Ms.length+3}">Variáveis já lançadas em ${lab(Ms[0])} e Estimativas manuais (meses seguintes)</td></tr>
   <tr><td class="l">Variáveis já lançadas na fatura (${lab(Ms[0])})</td><td class="l">–</td><td></td><td>${num(realVar0)}</td>${Ms.slice(1).map(()=>`<td></td>`).join('')}</tr>
   ${vRows.map(r=>`<tr><td class="l">📌 ${esc(r.v.nome)} (estimativa)</td><td class="l"><span class="tag t-${r.v.quem}">${r.v.quem}${r.v.quem==='Conjunto'?' (50/50)':''}</span></td><td class="l">${r.v.fim?lab(r.v.fim):''}</td>${r.vals.map(v=>`<td>${v?num(v):''}</td>`).join('')}</tr>`).join('')}
-  <tr class="tot"><td class="l">TOTAL DO CARTÃO</td><td></td><td></td>${comp.map((v,k)=>`<td>${num(v+vt[k])}</td>`).join('')}</tr>
-  </table></div></div>`;
+  <tr class="tot"><td class="l">TOTAL DOS CARTÕES</td><td></td><td></td>${comp.map((v,k)=>`<td>${num(v+vt[k])}</td>`).join('')}</tr>
+  </table></div></div>`+varPanel;
 }
 
 function opts(obj,sel){return Object.entries(obj).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v}</option>`).join('')}
@@ -1947,7 +2031,7 @@ function rLanc(){
 const OCATS=['Moradia','Transporte','Impostos','Saúde','Educação','Seguros','Lazer','Outros'];
 function rFora(){
   const ref=F.om||S.settings.base,Ms=allMonths(),items=S.off;
-  const st=o=>o.inicio>ref?['futuro','#e3f1f3','#0e6b7c']:(o.fim&&o.fim<ref?['encerrado','#f1f3f5','#80868f']:['ativo','#e3f4e8','#2b8a3e']);
+  const st=o=>o.inicio>ref?['futuro','#e3f1f3','#305BF3']:(o.fim&&o.fim<ref?['encerrado','#f1f3f5','#80868f']:['ativo','#e3f4e8','#2b8a3e']);
   const act=o=>offActive(o,ref);
   const rec=items.filter(o=>o.kind==='receita'),des=items.filter(o=>o.kind!=='receita');
   const actDes=des.filter(act),paidDes=actDes.filter(o=>isPaid(ref,o.id));
@@ -2191,7 +2275,7 @@ function rIrpf(){
       <td class="l">${fmtDateBR(i.data)}</td>
       <td class="l"><b>${esc(i.desc.slice(0,42))}</b></td>
       <td class="l"><span class="pill-orig">${esc(i.orig)}</span></td>
-      <td class="l"><span class="tag" style="background:${i.nat==='farmacia'?'#f1f3f5':i.nat==='saude'?'#e3f4e8':'#e3f1f3'};color:${i.nat==='farmacia'?'#495057':i.nat==='saude'?'#1e6b2e':'#0e6b7c'}">${natLab[i.nat]}</span></td>
+      <td class="l"><span class="tag" style="background:${i.nat==='farmacia'?'#f1f3f5':i.nat==='saude'?'#e3f4e8':'#e3f1f3'};color:${i.nat==='farmacia'?'#495057':i.nat==='saude'?'#1e6b2e':'#305BF3'}">${natLab[i.nat]}</span></td>
       <td class="l"><span class="tag t-${i.quemOrig}">${i.quemOrig}</span></td>
       <td><b>${num(i.valor)}</b></td>
       <td class="l"><select data-irpf-benef="${esc(i.keyId)}">
@@ -2636,6 +2720,8 @@ function copyClip(text,btn,okMsg){
 }
 function act(el){
   const a=el.dataset.act,id=+(el.closest('tr')?.dataset.id||0),vid=+(el.closest('tr')?.dataset.vid||0),snapId=+(el.closest('tr')?.dataset.snap||0);
+  if(a==='go-tab'){tab=el.dataset.go||'mes';SEL.clear();render();return}
+  if(a==='open-card'){F.card=el.dataset.cid||'';F.fat=S.settings.base;tab='lanc';SEL.clear();render();return}
   if(a==='open-guide'){openGuideModal();return}
   if(a==='dismiss-welcome'){localStorage.setItem('pf-onboard-seen','1');render();return}
   if(a==='reset-welcome'){localStorage.removeItem('pf-onboard-seen');tab='geral';SEL.clear();render();return}
@@ -3410,7 +3496,7 @@ function drawInfl(){
   const d=calcPersonalInflation(inflBaseYr,inflCompYr),top=d.rows.slice(0,10);
   charts.push(new Chart(c,{type:'bar',data:{labels:top.map(r=>r.cat),datasets:[
     {label:`Média/mês ${inflBaseYr}`,data:top.map(r=>+r.avgA.toFixed(2)),backgroundColor:'#80868f'},
-    {label:`Média/mês ${inflCompYr}`,data:top.map(r=>+r.avgB.toFixed(2)),backgroundColor:'#0e6b7c'}]},
+    {label:`Média/mês ${inflCompYr}`,data:top.map(r=>+r.avgB.toFixed(2)),backgroundColor:'#305BF3'}]},
     options:{plugins:{tooltip:{callbacks:{label:x=>x.dataset.label+': '+brl(x.parsed.y)}}}}}));
 }
 function rAuditoria(){
@@ -3463,7 +3549,7 @@ function rHist(){
 function drawHist(){
   if(histMode==='inflacao'){drawInfl();return}
   if(histMode==='auditoria')return;
-  const fats=histFats(),col={Cristian:'#0e6b7c',Pedro:'#c55a11',Conjunto:'#548235'};
+  const fats=histFats(),col={Cristian:'#305BF3',Pedro:'#c55a11',Conjunto:'#548235'};
   charts.push(new Chart(document.getElementById('c3'),{type:'bar',data:{labels:fats.map(lab),datasets:PEOPLE.map(q=>({label:q,data:fats.map(f=>histSplit(f)[q]),backgroundColor:col[q]}))},
     options:{scales:{x:{stacked:true},y:{stacked:true}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.parsed.y)}}}}}));
 }
