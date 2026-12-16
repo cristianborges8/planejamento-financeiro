@@ -1185,6 +1185,26 @@ tr.sub-j50 td{background:rgba(206,138,57,.18)!important;color:var(--bronze);font
 .bank-drop{border:2px dashed var(--line-strong);border-radius:14px;padding:16px 18px;background:var(--surface-2);transition:border-color .15s,background .15s}
 .bank-drop.drag{border-color:var(--accent);background:var(--accent-soft)}
 
+/* Income Commitment (% of Income) */
+.commit-controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:10px 0 4px}
+.commit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px;margin:12px 0 16px}
+.commit-card{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+.commit-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.commit-big-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.commit-big{font-size:24px;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums;line-height:1.1}
+.commit-stack{display:flex;height:9px;border-radius:999px;overflow:hidden;background:var(--line);gap:1px}
+.commit-seg-fora{height:100%;background:linear-gradient(90deg,var(--accent-fill),var(--accent));transition:width .25s}
+.commit-seg-card{height:100%;background:var(--bronze);transition:width .25s}
+.commit-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--muted)}
+.commit-legend span{display:inline-flex;align-items:center;gap:5px}
+.commit-swatch{width:8px;height:8px;border-radius:2px;display:inline-block;flex-shrink:0}
+.commit-chart-wrap{position:relative;width:100%;margin:12px 0 16px}
+.commit-chart-wrap canvas{max-height:none}
+.commit-pct-cell{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:94px}
+.commit-pct-top{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+.commit-mini-track{width:100%;max-width:118px;height:5px;border-radius:999px;background:var(--line);overflow:hidden}
+.commit-mini-fill{height:100%;border-radius:999px;transition:width .25s}
+
 /* Responsive */
 @media(max-width:1023px){
   .hero-grid{grid-template-columns:1fr}
@@ -1233,6 +1253,8 @@ tr.sub-j50 td{background:rgba(206,138,57,.18)!important;color:var(--bronze);font
   .mob-nav button.on{color:var(--accent);background:var(--accent-soft);font-weight:700}
   .fab{right:14px;bottom:calc(68px + env(safe-area-inset-bottom,0px));padding:10px 16px;font-size:13px}
   .cards,.hero-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .commit-grid{grid-template-columns:1fr}
+  .commit-controls .seg-bar{width:100%}
   .card{padding:13px 14px}
   .card b{font-size:18px}
   .row{gap:10px}

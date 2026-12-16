@@ -163,6 +163,7 @@ const ITCMD_UFS={
 let S=load(),view='casal',tab='mes',MS=null,charts=[],IMP=null,IMP_BANK=null,rulesOpen=false,patRulesOpen=false,currentUser=null,SEL=new Set();
 let geralMode='tipos',showPastMatrix=false,openVarQ=new Set(),openMesDet=new Set(),irpfYear='',waPreviewOpen=false,pixCfgOpen=false;
 let histMode='faturas',cenMode='cen',inflBaseYr='',inflCompYr='',auditFilter='',auditWho='',bankDefQuem='';
+let commitGroup='item',commitOrigin='all',commitFocus='comparar',commitShowAll=false;
 const F={quem:'',tipo:'',txt:'',fat:null,rev:false,hf:null,rtxt:'',card:''};
 const cur=x=>x.fatura===S.settings.base;
 const live=x=>x.ativo&&!x.rev&&x.tipo!=='ignorar';
@@ -610,6 +611,7 @@ function render(){
   updateMobBar();
   const bodyHtml={metas:rMetas,projetos:rProjetos,planos:rPlanos,cen:rCen,fluxo:rFluxo,geral:rGeral,mes:rMes,cartao:rCartao,lanc:rLanc,fora:rFora,irpf:rIrpf,prem:rPrem,imp:rImp,hist:rHist}[tab]();
   m.innerHTML=(tab==='mes'?welcomeBanner():'')+tabHint(tab)+bodyHtml;
+  if(tab==='mes')drawMes();
   if(tab==='geral')drawGeral();
   if(tab==='fluxo')drawFluxo();
   if(tab==='planos')drawPlanos();
@@ -1299,6 +1301,265 @@ function monthItems(ym,withPlans=S.settings.includePlans){
   }
   return items;
 }
+function computeIncomeCommitment(ym,ctx=null){
+  const frozen=ctx?ctx.frozen:(S.extras.closedMonths?.[ym]||null);
+  let rawItems,offDespAll,recC,recP;
+  if(ctx){
+    rawItems=ctx.rawItems||[];
+    offDespAll=ctx.offDespAll||[];
+    recC=+ctx.recC||0;
+    recP=+ctx.recP||0;
+  }else if(frozen){
+    rawItems=frozen.items?.card||[];
+    offDespAll=(frozen.items?.off||[]).filter(o=>o.kind!=='receita');
+    recC=+frozen.recC||0;
+    recP=+frozen.recP||0;
+  }else{
+    const lv=monthLiveTotals(ym);
+    rawItems=lv.rawItems;
+    offDespAll=lv.offDespAll;
+    recC=lv.recC;
+    recP=lv.recP;
+  }
+  const offAmt=o=>frozen?(+o.valor||0):offV(o,ym);
+  const recFam=recC+recP;
+  const wC=q=>q==='Cristian'?1:q==='Conjunto'?0.5:0;
+  const wP=q=>q==='Pedro'?1:q==='Conjunto'?0.5:0;
+  const pctOf=(v,inc)=>inc>0?(v/inc)*100:null;
+  const allItems=[];
+  offDespAll.filter(o=>!isOffOnCard(o)).forEach(o=>{
+    const valFam=+offAmt(o)||0;
+    if(!valFam)return;
+    const quem=offQuem(o,ym);
+    const valC=valFam*wC(quem),valP=valFam*wP(quem);
+    allItems.push({
+      nome:o.nome||'Conta',
+      cat:o.cat||'Outros',
+      quem,
+      origem:'fora',
+      tipo:'fixa',
+      sub:vencLabel(o,ym),
+      override:hasQuemOverride(o,ym),
+      valFam,valC,valP,
+      pctFam:pctOf(valFam,recFam),
+      pctC:pctOf(valC,recC),
+      pctP:pctOf(valP,recP)
+    });
+  });
+  rawItems.forEach(x=>{
+    const valFam=+x.valor||0;
+    if(!valFam)return;
+    const quem=x.quem||'Conjunto';
+    const valC=valFam*wC(quem),valP=valFam*wP(quem);
+    allItems.push({
+      nome:x.desc||'Compra',
+      cat:x.cat||'Outros',
+      quem,
+      origem:'cartao',
+      tipo:x.tipo||'variavel',
+      sub:x.sub||'',
+      override:false,
+      valFam,valC,valP,
+      pctFam:pctOf(valFam,recFam),
+      pctC:pctOf(valC,recC),
+      pctP:pctOf(valP,recP)
+    });
+  });
+  const calcScope=(renda,valKey)=>{
+    const gastoFora=allItems.filter(it=>it.origem==='fora').reduce((a,it)=>a+it[valKey],0);
+    const gastoCartao=allItems.filter(it=>it.origem==='cartao').reduce((a,it)=>a+it[valKey],0);
+    const gastoTotal=gastoFora+gastoCartao;
+    const sobra=renda-gastoTotal;
+    const top=allItems.filter(it=>it[valKey]>0).sort((a,b)=>b[valKey]-a[valKey])[0]||null;
+    return {
+      renda,gastoFora,gastoCartao,gastoTotal,sobra,
+      pctFora:pctOf(gastoFora,renda),
+      pctCartao:pctOf(gastoCartao,renda),
+      pctTotal:pctOf(gastoTotal,renda),
+      pctSobra:pctOf(sobra,renda),
+      topItem:top?{nome:top.nome,val:top[valKey],pct:pctOf(top[valKey],renda)}:null
+    };
+  };
+  const groupByCategory=itemList=>{
+    const map=new Map();
+    itemList.forEach(it=>{
+      const c=it.cat||'Outros';
+      let g=map.get(c);
+      if(!g){g={cat:c,valFam:0,valC:0,valP:0,count:0,foraCount:0,cartaoCount:0,items:[]};map.set(c,g)}
+      g.valFam+=it.valFam;g.valC+=it.valC;g.valP+=it.valP;
+      g.count++;
+      if(it.origem==='fora')g.foraCount++;else g.cartaoCount++;
+      g.items.push(it);
+    });
+    return [...map.values()].map(g=>{
+      const topItems=[...g.items].filter(x=>x.valFam>0).sort((a,b)=>b.valFam-a.valFam).slice(0,3).map(x=>({nome:x.nome,valFam:x.valFam}));
+      const extraN=Math.max(0,g.items.filter(x=>x.valFam>0).length-topItems.length);
+      const topPreview=topItems.map(x=>x.nome.slice(0,26)).join(', ')+(extraN?` +${extraN}`:'');
+      return {
+        cat:g.cat,valFam:g.valFam,valC:g.valC,valP:g.valP,
+        count:g.count,foraCount:g.foraCount,cartaoCount:g.cartaoCount,
+        topItems,topPreview,
+        pctFam:pctOf(g.valFam,recFam),
+        pctC:pctOf(g.valC,recC),
+        pctP:pctOf(g.valP,recP)
+      };
+    });
+  };
+  return {
+    ym,recFam,recC,recP,allItems,
+    categories:groupByCategory(allItems),
+    groupByCategory,
+    totals:{
+      fam:calcScope(recFam,'valFam'),
+      cristian:calcScope(recC,'valC'),
+      pedro:calcScope(recP,'valP')
+    },
+    pctOf
+  };
+}
+function commitViewRows(data){
+  const srcItems=commitOrigin==='all'?data.allItems:data.allItems.filter(it=>it.origem===commitOrigin);
+  let rows=commitGroup==='cat'?data.groupByCategory(srcItems):srcItems;
+  if(commitFocus==='cristian')rows=rows.filter(r=>r.valC!==0);
+  else if(commitFocus==='pedro')rows=rows.filter(r=>r.valP!==0);
+  const sortKey=commitFocus==='cristian'?'valC':commitFocus==='pedro'?'valP':'valFam';
+  rows=[...rows].sort((a,b)=>b[sortKey]-a[sortKey]||b.valFam-a.valFam);
+  const posRows=rows.filter(r=>r[sortKey]>0);
+  const chartRows=posRows.slice(0,commitFocus==='comparar'?8:10);
+  return {srcItems,rows,chartRows,sortKey};
+}
+function incomeCommitmentPanel(ym,ctx=null){
+  const data=computeIncomeCommitment(ym,ctx);
+  const {rows,chartRows}=commitViewRows(data);
+  const fmtPct=p=>p==null?'–':p.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  const topCatFor=valKey=>{
+    const c=[...data.categories].filter(x=>x[valKey]>0).sort((a,b)=>b[valKey]-a[valKey])[0];
+    return c?{nome:c.cat,val:c[valKey]}:null;
+  };
+  const cardsCfg=[
+    {id:'fam',tit:`${ic('users','ico-bronze')} Família (Renda Total)`,sc:data.totals.fam,valKey:'valFam',col:'var(--bronze)'},
+    {id:'cristian',tit:`${dot('Cristian')} Cristian (Indiv. + 50% Conj.)`,sc:data.totals.cristian,valKey:'valC',col:'var(--accent)'},
+    {id:'pedro',tit:`${dot('Pedro')} Pedro (Indiv. + 50% Conj.)`,sc:data.totals.pedro,valKey:'valP',col:'var(--neg)'}
+  ];
+  const cardsHtml=cardsCfg.map(cfg=>{
+    const sc=cfg.sc;
+    let badge={cls:'due-ok',txt:'Saudável ✓'};
+    if(sc.renda<=0)badge={cls:'due-later',txt:'Sem renda'};
+    else if((sc.pctTotal||0)>100)badge={cls:'due-over',txt:'Acima da renda'};
+    else if((sc.pctTotal||0)>90)badge={cls:'due-soon',txt:'Renda apertada'};
+    else if((sc.pctTotal||0)>70)badge={cls:'due-soon',txt:'Atenção'};
+    const rawF=Math.max(0,sc.pctFora||0),rawC=Math.max(0,sc.pctCartao||0),sumRaw=rawF+rawC;
+    const wF=sc.renda>0&&sumRaw>0?(sumRaw>100?rawF/sumRaw*100:rawF):0;
+    const wC=sc.renda>0&&sumRaw>0?(sumRaw>100?rawC/sumRaw*100:rawC):0;
+    const topObj=commitGroup==='cat'?(()=>{const tc=topCatFor(cfg.valKey);return tc?{nome:tc.nome,pct:data.pctOf(tc.val,sc.renda)}:null})():sc.topItem;
+    const topLabel=commitGroup==='cat'?'Maior categoria':'Maior peso';
+    return `<div class="commit-card">
+      <div class="commit-card-top">
+        <b style="font-size:13.5px;display:inline-flex;align-items:center;gap:6px">${cfg.tit}</b>
+        <span class="due-badge ${badge.cls}">${badge.txt}</span>
+      </div>
+      <div class="commit-big-row">
+        <span class="commit-big" style="color:${(sc.pctTotal||0)>100?'var(--neg)':'var(--text)'}">${fmtPct(sc.pctTotal)}</span>
+        <span class="note">${brl(sc.gastoTotal)} / ${brl(sc.renda)}</span>
+      </div>
+      <div class="commit-stack" title="Verde: Fixas/Fora · Bronze: Cartão · Fundo: Livre">
+        ${wF>0?`<div class="commit-seg-fora" style="width:${wF.toFixed(2)}%"></div>`:''}
+        ${wC>0?`<div class="commit-seg-card" style="width:${wC.toFixed(2)}%"></div>`:''}
+      </div>
+      <div class="commit-legend">
+        <span><i class="commit-swatch" style="background:var(--accent)"></i>Fixas/Fora ${fmtPct(sc.pctFora)}</span>
+        <span><i class="commit-swatch" style="background:var(--bronze)"></i>Cartão ${fmtPct(sc.pctCartao)}</span>
+        <span class="${sc.sobra<0?'neg':'pos'}">Livre ${sc.renda>0?fmtPct(sc.pctSobra):'–'}</span>
+      </div>
+      <div class="note" style="margin:2px 0 0">${topObj?`${topLabel}: <b>${esc(topObj.nome.slice(0,28))}</b> (${fmtPct(topObj.pct)})`:'Sem gastos lançados neste recorte.'}</div>
+    </div>`;
+  }).join('');
+  const focusHasInc=commitFocus==='cristian'?data.recC>0:commitFocus==='pedro'?data.recP>0:commitFocus==='casal'?data.recFam>0:(data.recFam>0||data.recC>0||data.recP>0);
+  const showChart=chartRows.length>0&&focusHasInc;
+  const chartH=Math.max(190,Math.min(460,chartRows.length*(commitFocus==='comparar'?42:30)+54));
+  const limit=commitShowAll?rows.length:12;
+  const visibleRows=rows.slice(0,limit);
+  const pctCell=(pct,val,col)=>{
+    if(val===0)return '<span class="z">–</span>';
+    const w=pct!=null?Math.min(100,Math.max(0,pct)):0;
+    return `<div class="commit-pct-cell"><div class="commit-pct-top"><b>${fmtPct(pct)}</b><small class="note">${brl(val)}</small></div>${pct!=null?`<div class="commit-mini-track"><div class="commit-mini-fill" style="width:${w.toFixed(1)}%;background:${col}"></div></div>`:''}</div>`;
+  };
+  const subFam=rows.reduce((a,r)=>a+r.valFam,0),subC=rows.reduce((a,r)=>a+r.valC,0),subP=rows.reduce((a,r)=>a+r.valP,0);
+  const originTxt={all:'todos os gastos',fora:'contas fixas / fora',cartao:'fatura do cartão'}[commitOrigin];
+  return `<div class="panel commit-panel">
+    <div class="bar" style="justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+      <div>
+        <h2 style="margin:0 0 3px">${ic('pie-chart')} Comprometimento da Renda (${lab(ym)})</h2>
+        <div class="note" style="margin:0">Quanto da renda total da família e de cada pessoa vai para aluguel, condomínio, carro e demais gastos.</div>
+      </div>
+    </div>
+    <div class="commit-controls">
+      <div class="seg-bar" role="group" aria-label="Agrupar comprometimento">
+        <button type="button" class="${commitGroup==='item'?'on':''}" data-act="commit-group" data-val="item">Por Gasto (Item)</button>
+        <button type="button" class="${commitGroup==='cat'?'on':''}" data-act="commit-group" data-val="cat">Por Categoria</button>
+      </div>
+      <div class="seg-bar" role="group" aria-label="Filtrar origem dos gastos">
+        <button type="button" class="${commitOrigin==='all'?'on':''}" data-act="commit-origin" data-val="all">Todos</button>
+        <button type="button" class="${commitOrigin==='fora'?'on':''}" data-act="commit-origin" data-val="fora">Fixas &amp; Fora</button>
+        <button type="button" class="${commitOrigin==='cartao'?'on':''}" data-act="commit-origin" data-val="cartao">Cartão</button>
+      </div>
+      <div class="seg-bar" role="group" aria-label="Foco do gráfico e ordenação">
+        <button type="button" class="${commitFocus==='comparar'?'on':''}" data-act="commit-focus" data-val="comparar">Comparar os 3</button>
+        <button type="button" class="${commitFocus==='casal'?'on':''}" data-act="commit-focus" data-val="casal">Família</button>
+        <button type="button" class="${commitFocus==='cristian'?'on':''}" data-act="commit-focus" data-val="cristian">Cristian</button>
+        <button type="button" class="${commitFocus==='pedro'?'on':''}" data-act="commit-focus" data-val="pedro">Pedro</button>
+      </div>
+    </div>
+    <div class="commit-grid">${cardsHtml}</div>
+    ${data.recFam<=0?`<div class="warn"><span>${ic('alert-triangle')} Nenhuma receita ativa encontrada em <b>${lab(ym)}</b>. Cadastre os salários em <b>Contas &amp; Fixas</b> para calcular os percentuais da renda.</span><button type="button" class="b g" data-act="go-tab" data-go="fora" style="padding:4px 10px;font-size:12px">Ir para Contas &amp; Fixas →</button></div>`:''}
+    ${showChart?`<div class="commit-chart-wrap" style="height:${chartH}px"><canvas id="cm-commit"></canvas></div>`:''}
+    <div class="tw" style="max-height:420px"><table>
+      <thead>
+        <tr>
+          <th class="l">${commitGroup==='cat'?'Categoria':'Gasto / Item'}</th>
+          <th>Valor (100%)</th>
+          <th>% Família<br><small class="note" style="font-weight:400">${brl(data.recFam)}</small></th>
+          <th>% Cristian<br><small class="note" style="font-weight:400">${brl(data.recC)}</small></th>
+          <th>% Pedro<br><small class="note" style="font-weight:400">${brl(data.recP)}</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${visibleRows.length?visibleRows.map(r=>`<tr>
+          <td class="l">${commitGroup==='cat'
+            ?`<b>${esc(r.cat)}</b> <span class="pill-orig">${r.count} ${r.count===1?'item':'itens'}</span>${r.topPreview?`<div class="note" style="margin:2px 0 0">${esc(r.topPreview)}</div>`:''}`
+            :`<b>${esc(r.nome.slice(0,44))}</b> <span class="pill-orig">${r.origem==='fora'?'Fora':'Cartão'}</span> <span class="tag t-${r.quem}">${r.quem}</span>${r.override?` <span class="pill-orig">${ic('handshake','ico-xs')} acordo</span>`:''}`
+          }</td>
+          <td class="${cls(r.valFam)}"><b>${num(r.valFam)}</b></td>
+          <td>${pctCell(r.pctFam,r.valFam,'#CE8A39')}</td>
+          <td>${pctCell(r.pctC,r.valC,'#2E9B7D')}</td>
+          <td>${pctCell(r.pctP,r.valP,'#D46A3B')}</td>
+        </tr>`).join(''):`<tr><td class="l note" colspan="5">Nenhum gasto encontrado neste filtro.</td></tr>`}
+        ${commitOrigin!=='all'&&rows.length?`<tr class="sub-row">
+          <td class="l">SUBTOTAL FILTRADO (${originTxt})</td>
+          <td>${num(subFam)}</td>
+          <td>${pctCell(data.pctOf(subFam,data.recFam),subFam,'#CE8A39')}</td>
+          <td>${pctCell(data.pctOf(subC,data.recC),subC,'#2E9B7D')}</td>
+          <td>${pctCell(data.pctOf(subP,data.recP),subP,'#D46A3B')}</td>
+        </tr>`:''}
+        <tr class="sub-row">
+          <td class="l">= TOTAL COMPROMETIDO (${lab(ym)})</td>
+          <td>${num(data.totals.fam.gastoTotal)}</td>
+          <td><b>${fmtPct(data.totals.fam.pctTotal)}</b> <small class="note">(${brl(data.totals.fam.gastoTotal)})</small></td>
+          <td><b>${fmtPct(data.totals.cristian.pctTotal)}</b> <small class="note">(${brl(data.totals.cristian.gastoTotal)})</small></td>
+          <td><b>${fmtPct(data.totals.pedro.pctTotal)}</b> <small class="note">(${brl(data.totals.pedro.gastoTotal)})</small></td>
+        </tr>
+        <tr class="tot">
+          <td class="l">= RENDA LIVRE (SOBRA)</td>
+          <td class="${cls(data.totals.fam.sobra)}">${num(data.totals.fam.sobra)}</td>
+          <td class="${data.totals.fam.sobra<0?'neg':'pos'}"><b>${data.recFam>0?fmtPct(data.totals.fam.pctSobra):'–'}</b> <small class="note">(${brl(data.totals.fam.sobra)})</small></td>
+          <td class="${data.totals.cristian.sobra<0?'neg':'pos'}"><b>${data.recC>0?fmtPct(data.totals.cristian.pctSobra):'–'}</b> <small class="note">(${brl(data.totals.cristian.sobra)})</small></td>
+          <td class="${data.totals.pedro.sobra<0?'neg':'pos'}"><b>${data.recP>0?fmtPct(data.totals.pedro.pctSobra):'–'}</b> <small class="note">(${brl(data.totals.pedro.sobra)})</small></td>
+        </tr>
+      </tbody>
+    </table></div>
+    ${rows.length>12?`<div class="bar" style="justify-content:center;margin:10px 0 0"><button type="button" class="b g" data-act="commit-showall">${commitShowAll?'Mostrar apenas Top 12':`Mostrar todos os ${rows.length} ${commitGroup==='cat'?'categorias':'itens'}`}</button></div>`:''}
+  </div>`;
+}
 function burnRatePanel(ym,rawItems,offDespAll,recC,recP,totC,totP,frozen){
   const dim=daysInMonth(ym),curYm=todayYM();
   const dayEl=ym<curYm?dim:(ym>curYm?0:new Date().getDate());
@@ -1523,6 +1784,8 @@ function rMes(){
     <span class="due-badge due-soon">${l.pct}% pago →</span>
   </div>`}).join('')}
 
+  ${incomeCommitmentPanel(ym,{rawItems,offDespAll,recC,recP,totC,totP,frozen})}
+
   <div class="sec-lbl">Análises e Detalhamento (clique para abrir)</div>
   <details class="acc">
     <summary><span><svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#bar-chart"/></svg> Quadro resumo completo (Cristian × Pedro × Casal)</span></summary>
@@ -1579,6 +1842,53 @@ function rMes(){
       <div class="tw"><table>${Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<tr><td class="l">${esc(c)}</td><td>${num(v)}</td></tr>`).join('')}</table></div>
     </div>
   </details>`;
+}
+function drawMes(){
+  const cv=document.getElementById('cm-commit');
+  if(!cv||!window.Chart)return;
+  const ym=MS||S.settings.base;
+  const data=computeIncomeCommitment(ym);
+  const {chartRows}=commitViewRows(data);
+  if(!chartRows.length)return;
+  const labels=chartRows.map(r=>{const n=commitGroup==='cat'?r.cat:r.nome;return n.length>26?n.slice(0,25)+'…':n});
+  const dsFam={label:'Família (Total)',data:chartRows.map(r=>+(r.pctFam||0).toFixed(2)),backgroundColor:'#CE8A39',_key:'Fam'};
+  const dsC={label:'Cristian',data:chartRows.map(r=>+(r.pctC||0).toFixed(2)),backgroundColor:'#2E9B7D',_key:'C'};
+  const dsP={label:'Pedro',data:chartRows.map(r=>+(r.pctP||0).toFixed(2)),backgroundColor:'#D46A3B',_key:'P'};
+  const datasets=[];
+  if(commitFocus==='comparar'){
+    if(data.recFam>0)datasets.push(dsFam);
+    if(data.recC>0)datasets.push(dsC);
+    if(data.recP>0)datasets.push(dsP);
+  }else if(commitFocus==='casal'){
+    if(data.recFam>0)datasets.push(dsFam);
+  }else if(commitFocus==='cristian'){
+    if(data.recC>0)datasets.push(dsC);
+  }else{
+    if(data.recP>0)datasets.push(dsP);
+  }
+  if(!datasets.length)return;
+  charts.push(new Chart(cv,{
+    type:'bar',
+    data:{labels,datasets},
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      maintainAspectRatio:false,
+      scales:{x:{beginAtZero:true,ticks:{callback:v=>v+'%'}},y:{ticks:{autoSkip:false}}},
+      plugins:{
+        tooltip:{
+          callbacks:{
+            label:c=>{
+              const row=chartRows[c.dataIndex];
+              const k=c.dataset._key;
+              const val=k==='C'?row.valC:k==='P'?row.valP:row.valFam;
+              return `${c.dataset.label}: ${Number(c.parsed.x||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})}% (${brl(val)})`;
+            }
+          }
+        }
+      }
+    }
+  }));
 }
 
 function flow(withPlans=S.settings.includePlans){
@@ -3500,6 +3810,10 @@ function act(el){
   if(a==='gmode'){geralMode=el.dataset.mode||'linhas';render();return}
   if(a==='cenmode'){cenMode=el.dataset.mode||'cen';render();return}
   if(a==='histmode'){histMode=el.dataset.mode||'faturas';render();return}
+  if(a==='commit-group'){commitGroup=el.dataset.val==='cat'?'cat':'item';commitShowAll=false;render();return}
+  if(a==='commit-origin'){commitOrigin=['all','fora','cartao'].includes(el.dataset.val)?el.dataset.val:'all';commitShowAll=false;render();return}
+  if(a==='commit-focus'){commitFocus=['comparar','casal','cristian','pedro'].includes(el.dataset.val)?el.dataset.val:'comparar';render();return}
+  if(a==='commit-showall'){commitShowAll=!commitShowAll;render();return}
   if(a==='amort-use-fgts'){S.extras.amort=S.extras.amort||{};S.extras.amort.aporteExtra=+el.dataset.val||0;save();render();return}
   if(a==='amort-tipo'){S.extras.amort=S.extras.amort||{};S.extras.amort.simTipo=el.dataset.tipo==='valor'?'valor':'parcelas';save();render();return}
   if(a==='amort-qtd'){S.extras.amort=S.extras.amort||{};S.extras.amort.qtdParc=Math.max(1,+el.dataset.qtd||1);save();render();return}

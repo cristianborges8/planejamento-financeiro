@@ -989,5 +989,110 @@ test('17. Design System Editorial v27 (Opção A Verde Abeto + Lucide sem emojis
   assert.equal(res.extraAfterAdd, 1000, '+ R$ 1.000 incrementa o aporte extra');
 });
 
+test('18. Comprometimento da Renda (% por gasto e categoria para Família, Cristian e Pedro) sem dupla contagem', () => {
+  const { ctx } = createAppContext();
+  const res = vm.runInContext(`
+    S = mig({
+      cards: [{ id: '7283', nome: 'Personnalite 7283', final: '7283', status: 'ativo', pagoPor: 'Cristian' }],
+      tx: [
+        { id: 1, data: '2026-11-05', desc: 'PUC Mensalidade', valor: 1200, tipo: 'fixa', cat: 'Educação', quem: 'Cristian', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' },
+        { id: 2, data: '2026-11-06', desc: 'Seguro Carro', valor: 350, tipo: 'fixa', cat: 'Transporte', quem: 'Conjunto', fatura: '2026-12', ativo: true, rev: false, cardId: '7283' }
+      ],
+      off: [
+        { id: 10, nome: 'Salário Cristian', quem: 'Cristian', kind: 'receita', valor: 12000, vencTipo: '5_util', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' },
+        { id: 11, nome: 'Salário Pedro', quem: 'Pedro', kind: 'receita', valor: 8000, vencTipo: 'ultimo_dia', inicio: '2026-01', fim: null, cat: 'Renda', freq: 'mensal' },
+        { id: 12, nome: 'Aluguel', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 3000, venc: 5, inicio: '2026-01', fim: null, cat: 'Moradia', freq: 'mensal' },
+        { id: 13, nome: 'Condomínio', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 1000, venc: 10, inicio: '2026-01', fim: null, cat: 'Moradia', freq: 'mensal' },
+        { id: 14, nome: 'Financiamento Carro', quem: 'Conjunto', pagoPor: 'Cristian', kind: 'despesa', valor: 2000, venc: 26, inicio: '2026-01', fim: '2029-12', np: 48, cat: 'Transporte', freq: 'mensal', quemMes: { '2026-12': 'Pedro' } },
+        { id: 15, nome: 'Seguro do Carro', quem: 'Conjunto', pagoPor: 'Cartao', kind: 'despesa', valor: 350, venc: 10, inicio: '2026-01', fim: null, cat: 'Transporte', freq: 'mensal' }
+      ],
+      settings: { base: '2026-12', horizon: 6 }
+    });
+    const dez = computeIncomeCommitment('2026-12');
+    const jan = computeIncomeCommitment('2027-01');
+    const lvDez = monthLiveTotals('2026-12');
+
+    tab = 'mes';
+    MS = '2026-12';
+    render();
+    const htmlItem = document.getElementById('main').innerHTML;
+
+    act({ dataset: { act: 'commit-group', val: 'cat' }, closest: () => null });
+    act({ dataset: { act: 'commit-origin', val: 'fora' }, closest: () => null });
+    act({ dataset: { act: 'commit-focus', val: 'pedro' }, closest: () => null });
+    const htmlCatForaPedro = document.getElementById('main').innerHTML;
+
+    // Renda zero não gera NaN nem Infinity
+    S.off = S.off.filter(o => o.kind !== 'receita');
+    const zeroInc = computeIncomeCommitment('2026-12');
+    render();
+    const htmlZeroInc = document.getElementById('main').innerHTML;
+
+    ({ dez, jan, lvDez, htmlItem, htmlCatForaPedro, zeroInc, htmlZeroInc })
+  `, ctx);
+
+  // Rendas: Fam = 20000, C = 12000, P = 8000
+  approx(res.dez.recFam, 20000, 'renda família');
+  approx(res.dez.recC, 12000, 'renda Cristian');
+  approx(res.dez.recP, 8000, 'renda Pedro');
+
+  const findIt = (d, nome) => d.allItems.find(x => x.nome === nome);
+  const alug = findIt(res.dez, 'Aluguel');
+  const cond = findIt(res.dez, 'Condomínio');
+  const carroDez = findIt(res.dez, 'Financiamento Carro');
+  const carroJan = findIt(res.jan, 'Financiamento Carro');
+  const puc = findIt(res.dez, 'PUC Mensalidade');
+
+  approx(alug.pctFam, 15.0, 'Aluguel % família');
+  approx(alug.pctC, 12.5, 'Aluguel % Cristian');
+  approx(alug.pctP, 18.75, 'Aluguel % Pedro');
+
+  approx(cond.pctFam, 5.0, 'Condomínio % família');
+  approx(cond.pctC, 100 * (500 / 12000), 'Condomínio % Cristian');
+  approx(cond.pctP, 6.25, 'Condomínio % Pedro');
+
+  // Carro em dez/26 (acordo 100% Pedro) vs jan/27 (50/50)
+  approx(carroDez.pctFam, 10.0, 'Carro dez/26 % família');
+  approx(carroDez.pctC, 0, 'Carro dez/26 % Cristian (acordo 100% Pedro)');
+  approx(carroDez.pctP, 25.0, 'Carro dez/26 % Pedro (acordo 100% Pedro)');
+  approx(carroJan.pctC, 100 * (1000 / 12000), 'Carro jan/27 volta 50/50 Cristian');
+  approx(carroJan.pctP, 12.5, 'Carro jan/27 volta 50/50 Pedro');
+
+  // PUC no cartão (100% Cristian)
+  approx(puc.pctFam, 6.0, 'PUC % família');
+  approx(puc.pctC, 10.0, 'PUC % Cristian');
+  approx(puc.pctP, 0, 'PUC % Pedro');
+
+  // Sem dupla contagem de pagoPor="Cartao"
+  assert.equal(res.dez.allItems.filter(x => /Seguro/i.test(x.nome)).length, 1, 'Seguro pago no cartão não deve duplicar');
+
+  // Reconciliação exata com monthLiveTotals
+  approx(res.dez.totals.fam.gastoTotal, res.lvDez.totC + res.lvDez.totP, 'total gasto família reconcilia com monthLiveTotals');
+  approx(res.dez.totals.cristian.gastoTotal, res.lvDez.totC, 'total gasto Cristian reconcilia');
+  approx(res.dez.totals.pedro.gastoTotal, res.lvDez.totP, 'total gasto Pedro reconcilia');
+
+  // Categoria Moradia (Aluguel + Condomínio = 4000)
+  const moradia = res.dez.categories.find(c => c.cat === 'Moradia');
+  approx(moradia.valFam, 4000, 'Moradia total');
+  approx(moradia.pctFam, 20.0, 'Moradia % família');
+  approx(moradia.pctC, 100 * (2000 / 12000), 'Moradia % Cristian');
+  approx(moradia.pctP, 25.0, 'Moradia % Pedro');
+
+  // UI renderizada e filtros
+  const sliceCommit = html => {
+    const start = html.indexOf('class="panel commit-panel"');
+    const end = html.indexOf('Análises e Detalhamento', start);
+    return html.slice(start, end);
+  };
+  const commitItem = sliceCommit(res.htmlItem);
+  const commitCatForaPedro = sliceCommit(res.htmlCatForaPedro);
+  assert.ok(commitItem.includes('Comprometimento da Renda') && commitItem.includes('cm-commit') && commitItem.includes('Aluguel') && commitItem.includes('Condomínio'), 'painel e itens renderizados no Resumo do Mês');
+  assert.ok(commitCatForaPedro.includes('Moradia') && commitCatForaPedro.includes('SUBTOTAL FILTRADO') && !commitCatForaPedro.includes('PUC Mensalidade') && !commitCatForaPedro.includes('Educação'), 'filtro Por Categoria + Fixas & Fora + Pedro funciona corretamente');
+
+  // Renda zero segura
+  assert.equal(res.zeroInc.totals.fam.pctTotal, null, 'renda zero retorna pct null');
+  assert.ok(res.htmlZeroInc.includes('Nenhuma receita ativa encontrada') && !res.htmlZeroInc.includes('NaN') && !res.htmlZeroInc.includes('Infinity'), 'renda zero exibe aviso sem NaN/Infinity');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).\n`);
 if (failed > 0) process.exit(1);
